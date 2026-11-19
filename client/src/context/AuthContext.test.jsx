@@ -1,0 +1,131 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, act, renderHook } from '@testing-library/react';
+import { AuthProvider, useAuth } from './AuthContext.jsx';
+import { supabase } from '../lib/supabase.js';
+
+describe('AuthContext', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('throws an error if useAuth is accessed outside AuthProvider', () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => renderHook(() => useAuth())).toThrow(
+      'useAuth must be used within an AuthProvider'
+    );
+    consoleSpy.mockRestore();
+  });
+
+  it('restores persisted session on mount and sets user and loading to false', async () => {
+    const mockUser = { id: 'usr-123', email: 'owner@kirana.store' };
+    const mockSession = { access_token: 'tok-123', user: mockUser };
+
+    vi.spyOn(supabase.auth, 'getSession').mockResolvedValueOnce({
+      data: { session: mockSession },
+      error: null,
+    });
+
+    function TestComponent() {
+      const { user, session, loading } = useAuth();
+      if (loading) return <div>Loading...</div>;
+      return (
+        <div>
+          <span data-testid="user-email">{user?.email}</span>
+          <span data-testid="has-session">{session ? 'yes' : 'no'}</span>
+        </div>
+      );
+    }
+
+    render(
+      <AuthProvider>
+        <TestComponent />
+      </AuthProvider>
+    );
+
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+
+    const userEmailEl = await screen.findByTestId('user-email');
+    expect(userEmailEl).toHaveTextContent('owner@kirana.store');
+    expect(screen.getByTestId('has-session')).toHaveTextContent('yes');
+  });
+
+  it('cleans up onAuthStateChange subscription on unmount', async () => {
+    const unsubscribeMock = vi.fn();
+    vi.spyOn(supabase.auth, 'onAuthStateChange').mockReturnValueOnce({
+      data: { subscription: { unsubscribe: unsubscribeMock } },
+    });
+
+    const { unmount } = render(
+      <AuthProvider>
+        <div>Content</div>
+      </AuthProvider>
+    );
+
+    unmount();
+    expect(unsubscribeMock).toHaveBeenCalled();
+  });
+
+  it('delegates signInWithPassword to supabase auth and handles response', async () => {
+    const mockUser = { id: 'usr-1', email: 'test@example.com' };
+    const mockSession = { access_token: 'abc', user: mockUser };
+
+    const signInSpy = vi
+      .spyOn(supabase.auth, 'signInWithPassword')
+      .mockResolvedValueOnce({
+        data: { user: mockUser, session: mockSession },
+        error: null,
+      });
+
+    let auth;
+    function Consumer() {
+      auth = useAuth();
+      return <div>Ready</div>;
+    }
+
+    render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>
+    );
+
+    await act(async () => {
+      const res = await auth.signIn('test@example.com', 'password123');
+      expect(res.user.email).toBe('test@example.com');
+    });
+
+    expect(signInSpy).toHaveBeenCalledWith({
+      email: 'test@example.com',
+      password: 'password123',
+    });
+  });
+
+  it('delegates signOut to supabase auth and clears user and session', async () => {
+    const signOutSpy = vi
+      .spyOn(supabase.auth, 'signOut')
+      .mockResolvedValueOnce({ error: null });
+
+    let auth;
+    function Consumer() {
+      auth = useAuth();
+      return (
+        <div>
+          <span data-testid="status">{auth.user ? 'logged-in' : 'logged-out'}</span>
+        </div>
+      );
+    }
+
+    render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>
+    );
+
+    await act(async () => {
+      await auth.signOut();
+    });
+
+    expect(signOutSpy).toHaveBeenCalled();
+    expect(screen.getByTestId('status')).toHaveTextContent('logged-out');
+  });
+});

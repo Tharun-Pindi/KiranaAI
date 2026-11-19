@@ -1,0 +1,93 @@
+import { ApiError } from '../errors/ApiError.js';
+
+const movementPermissions = Object.freeze({
+  stock_received: ['inventory', 'receive'],
+  sale_deduction: ['sales', 'create'],
+  manual_adjustment: ['inventory', 'adjust'],
+  damaged_stock: ['inventory', 'damage'],
+  customer_return: ['sales', 'return'],
+  supplier_return: ['purchases', 'return'],
+  stock_reconciliation: ['inventory', 'reconcile'],
+});
+
+export function authorizeShopPermission(serviceClient) {
+  return async (req, res, next) => {
+    const { shop_id: shopId, movement_type: movementType } = req.body;
+    const permissionPath = movementPermissions[movementType];
+
+    if (!permissionPath) {
+      return next(
+        new ApiError(400, 'invalid_movement_type', 'Unsupported stock movement'),
+      );
+    }
+
+    let shopResult;
+    try {
+      shopResult = await serviceClient
+        .from('shops')
+        .select('owner_id')
+        .eq('id', shopId)
+        .maybeSingle();
+    } catch {
+      return next(
+        new ApiError(503, 'authorization_unavailable', 'Authorization is unavailable'),
+      );
+    }
+
+    if (shopResult.error) {
+      return next(
+        new ApiError(503, 'authorization_unavailable', 'Authorization is unavailable'),
+      );
+    }
+
+    if (!shopResult.data) {
+      return next(new ApiError(404, 'shop_not_found', 'Shop was not found'));
+    }
+
+    if (shopResult.data.owner_id === req.auth.userId) {
+      req.shopAccess = Object.freeze({ role: 'owner' });
+      return next();
+    }
+
+    let membershipResult;
+    try {
+      membershipResult = await serviceClient
+        .from('shop_members')
+        .select('role, permissions')
+        .eq('shop_id', shopId)
+        .eq('user_id', req.auth.userId)
+        .maybeSingle();
+    } catch {
+      return next(
+        new ApiError(503, 'authorization_unavailable', 'Authorization is unavailable'),
+      );
+    }
+
+    if (membershipResult.error) {
+      return next(
+        new ApiError(503, 'authorization_unavailable', 'Authorization is unavailable'),
+      );
+    }
+
+    const membership = membershipResult.data;
+    if (!membership || membership.role !== 'staff') {
+      return next(
+        new ApiError(403, 'forbidden', 'You are not authorized for this shop'),
+      );
+    }
+
+    const [moduleName, permissionName] = permissionPath;
+    if (membership.permissions?.[moduleName]?.[permissionName] !== true) {
+      return next(
+        new ApiError(
+          403,
+          'forbidden',
+          'You do not have permission for this stock movement',
+        ),
+      );
+    }
+
+    req.shopAccess = Object.freeze({ role: 'staff' });
+    return next();
+  };
+}

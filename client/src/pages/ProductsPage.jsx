@@ -1,0 +1,476 @@
+import React, { useEffect, useState, useCallback, useRef } from "react";
+import { Pencil, Archive as ArchiveIcon } from "lucide-react";
+import apiClient from "../lib/api.js";
+import { useShop } from "../context/ShopContext.jsx";
+
+export default function ProductsPage() {
+  const requestIdRef = useRef(0);
+  const { currentShop } = useShop();
+  const [products, setProducts] = useState([]);
+  const [search, setSearch] = useState("");
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [formData, setFormData] = useState({
+    name: "",
+    description: "",
+    category_id: "",
+    sku: "",
+    barcode: "",
+    unit: "",
+    selling_price: "",
+    purchase_cost: "",
+    min_stock_level: "",
+  });
+  const [formErrors, setFormErrors] = useState({});
+  const [submitLoading, setSubmitLoading] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [editMode, setEditMode] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [archiveLoadingIds, setArchiveLoadingIds] = useState([]);
+
+  const startEdit = (product) => {
+    setEditMode(true);
+    setEditingProduct(product);
+    setFormData({
+      name: product.name || '',
+      description: product.description || '',
+      category_id: product.category_id || '',
+      sku: product.sku || '',
+      barcode: product.barcode || '',
+      unit: product.unit || '',
+      selling_price: product.selling_price?.toString() || '',
+      purchase_cost: product.purchase_cost?.toString() || '',
+      min_stock_level: product.min_stock_level?.toString() || '',
+    });
+    setShowAddModal(true);
+    setFormErrors({});
+    setSuccessMessage('');
+  };
+
+
+    const handleAddClick = () => {
+    // Ensure add mode
+    setEditMode(false);
+    setEditingProduct(null);
+    if (!currentShop?.id) {
+      setError('No active shop selected');
+      return;
+    }
+    setShowAddModal(true);
+    setFormErrors({});
+    setSuccessMessage('');
+  };
+
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+
+  const fetchProducts = useCallback(async (shopId, abortSignal, requestId) => {
+    // Only set loading for the latest request
+    if (requestId === requestIdRef.current) setLoading(true);
+    setError(null);
+    try {
+      const response = await apiClient.get(`/products?shop_id=${shopId}`, { signal: abortSignal });
+      const data = response.data?.data || [];
+      if (requestId === requestIdRef.current) {
+        setProducts(data);
+      }
+    } catch (err) {
+      if (err.name === "CanceledError" || err.code === "ERR_CANCELED") {
+        // Request cancelled, do nothing
+        return;
+      }
+      const msg = err?.response?.data?.error?.message || err?.message || "Failed to load products";
+      if (requestId === requestIdRef.current) setError(msg);
+    } finally {
+      if (requestId === requestIdRef.current) setLoading(false);
+    }
+  }, []);
+
+    const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!currentShop?.id) {
+      setError('No active shop selected');
+      return;
+    }
+    const errors = {};
+    if (!formData.name.trim()) errors.name = 'Name is required';
+    if (!formData.unit.trim()) errors.unit = 'Unit is required';
+    const selling = parseFloat(formData.selling_price);
+    if (formData.selling_price && (isNaN(selling) || selling < 0)) errors.selling_price = 'Must be a non‑negative number';
+    const purchase = parseFloat(formData.purchase_cost);
+    if (formData.purchase_cost && (isNaN(purchase) || purchase < 0)) errors.purchase_cost = 'Must be a non‑negative number';
+    const minStock = parseFloat(formData.min_stock_level);
+    if (formData.min_stock_level && (isNaN(minStock) || minStock < 0)) errors.min_stock_level = 'Must be a non‑negative number';
+    if (Object.keys(errors).length) {
+      setFormErrors(errors);
+      return;
+    }
+    setFormErrors({});
+    setSubmitLoading(true);
+    setError(null);
+    try {
+      const payload = {
+  name: formData.name.trim(),
+  description: formData.description || null,
+  category_id: formData.category_id || null,
+  sku: formData.sku || null,
+  barcode: formData.barcode || null,
+  unit: formData.unit.trim() || 'piece',
+  selling_price: formData.selling_price ? parseFloat(formData.selling_price) : undefined,
+  purchase_cost: formData.purchase_cost ? parseFloat(formData.purchase_cost) : undefined,
+  min_stock_level: formData.min_stock_level ? parseFloat(formData.min_stock_level) : undefined,
+};
+      Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
+      if (editMode && editingProduct) {
+        // Edit existing product
+        await apiClient.patch(`/products/${editingProduct.id}?shop_id=${currentShop.id}`, payload);
+        setSuccessMessage('Product updated successfully');
+      } else {
+        // Add new product (include shop_id)
+        await apiClient.post('/products', { ...payload, shop_id: currentShop.id });
+        setSuccessMessage('Product added successfully');
+      }
+      setShowAddModal(false);
+      // Refresh product list
+      requestIdRef.current += 1;
+      const controller = new AbortController();
+      fetchProducts(currentShop.id, controller.signal, requestIdRef.current);
+    } catch (err) {
+      const msg = err?.response?.data?.error?.message || err?.message || (editMode ? 'Failed to update product' : 'Failed to add product');
+      setError(msg);
+    } finally {
+      setSubmitLoading(false);
+      // Reset edit mode after submit
+      if (editMode) {
+        setEditMode(false);
+        setEditingProduct(null);
+      }
+    }
+  };
+
+
+
+
+
+  useEffect(() => {
+    // Increment request ID for this fetch
+    requestIdRef.current += 1;
+    const currentRequestId = requestIdRef.current;
+    if (!currentShop?.id) {
+      // No active shop – clear state
+      setProducts([]);
+      setLoading(false);
+      setError(null);
+      // Reset add product modal state
+      setShowAddModal(false);
+      setFormData({
+        name: "",
+        description: "",
+        category_id: "",
+        sku: "",
+        barcode: "",
+        unit: "",
+        selling_price: "",
+        purchase_cost: "",
+        min_stock_level: "",
+      });
+      setFormErrors({});
+      setSuccessMessage("");
+      return;
+    }
+
+    // Clear previous data when shop changes
+    setProducts([]);
+    setError(null);
+    setShowAddModal(false);
+    setFormData({
+      name: "",
+      description: "",
+      category_id: "",
+      sku: "",
+      barcode: "",
+      unit: "",
+      selling_price: "",
+      purchase_cost: "",
+      min_stock_level: "",
+    });
+    setFormErrors({});
+    setSuccessMessage("");
+
+    const controller = new AbortController();
+    fetchProducts(currentShop.id, controller.signal, currentRequestId);
+
+    // Cleanup aborts previous request on shop change or unmount
+    return () => {
+      controller.abort();
+    };
+  }, [currentShop?.id, fetchProducts]);
+
+
+
+  const archiveProduct = async (productId) => {
+    if (!currentShop?.id) {
+      setError("No active shop selected");
+      return;
+    }
+
+    if (!productId) {
+      setError("Product ID is required");
+      return;
+    }
+
+    if (archiveLoadingIds.includes(productId)) {
+      return;
+    }
+
+    if (!window.confirm("Are you sure you want to archive this product?")) {
+      return;
+    }
+
+    setArchiveLoadingIds((prev) =>
+      prev.includes(productId) ? prev : [...prev, productId]
+    );
+
+    try {
+      await apiClient.patch(
+        `/products/${productId}/archive?shop_id=${currentShop.id}`
+      );
+
+      setError("");
+      setSuccessMessage("Product archived successfully");
+
+      requestIdRef.current += 1;
+      const controller = new AbortController();
+
+      await fetchProducts(
+        currentShop.id,
+        controller.signal,
+        requestIdRef.current
+      );
+    } catch (err) {
+      const message =
+        err?.response?.data?.error?.message ||
+        err?.message ||
+        "Failed to archive product";
+
+      setError(message);
+    } finally {
+      setArchiveLoadingIds((prev) =>
+        prev.filter((id) => id !== productId)
+      );
+    }
+  };
+
+  const filtered = products.filter((p) => {
+    const term = search.toLowerCase();
+    return (
+      p.name?.toLowerCase().includes(term) ||
+      p.sku?.toLowerCase().includes(term) ||
+      p.barcode?.toLowerCase().includes(term)
+    );
+  });
+
+  return (
+    <div className="p-4 bg-background min-h-screen">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4">
+        <h1 className="text-2xl font-semibold text-primary mb-2 sm:mb-0">Products</h1>
+        <div className="flex space-x-2">
+          <input
+            type="text"
+            placeholder="Search by name, SKU or barcode"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="rounded border border-border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent"
+          />
+          <button className="px-4 py-2 bg-accent text-white rounded hover:bg-accent/90 transition" onClick={handleAddClick}>
+            Add Product
+          </button>
+        </div>
+      </div>
+
+      {loading && <div className="text-center py-4 text-primary">Loading products…</div>}
+      {error && <div className="text-center py-4 text-red-600">{error}</div>}
+	{successMessage && !showAddModal && (
+  <div role="status" className="text-center py-4 text-green-600">
+    {successMessage}
+  </div>
+)}
+      {/* Add Product Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
+          <div className="bg-surface p-6 rounded-lg w-full max-w-md">
+            <h2 className="text-xl font-semibold mb-4">{editMode ? 'Edit Product' : 'Add Product'}</h2>
+            {successMessage && <div className="text-green-600 mb-2">{successMessage}</div>}
+            <form onSubmit={handleSubmit}>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Name *</label>
+                  <input
+                    name="name"
+                    value={formData.name}
+                    onChange={handleInputChange}
+                    className={`w-full border rounded px-2 py-1 ${formErrors.name ? 'border-red-500' : 'border-border'}`}
+                    required
+                  />
+                  {formErrors.name && <p className="text-red-600 text-xs">{formErrors.name}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">SKU</label>
+                  <input
+                    name="sku"
+                    value={formData.sku}
+                    onChange={handleInputChange}
+                    className={`w-full border rounded px-2 py-1 ${formErrors.sku ? 'border-red-500' : 'border-border'}`}
+                  />
+                  {formErrors.sku && <p className="text-red-600 text-xs">{formErrors.sku}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Barcode</label>
+                  <input
+                    name="barcode"
+                    value={formData.barcode}
+                    onChange={handleInputChange}
+                    className={`w-full border rounded px-2 py-1 ${formErrors.barcode ? 'border-red-500' : 'border-border'}`}
+                  />
+                  {formErrors.barcode && <p className="text-red-600 text-xs">{formErrors.barcode}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Category ID</label>
+                  <input
+                    name="category_id"
+                    value={formData.category_id}
+                    onChange={handleInputChange}
+                    className="w-full border rounded px-2 py-1 border-border"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-sm font-medium mb-1">Description</label>
+                  <textarea
+                    name="description"
+                    value={formData.description}
+                    onChange={handleInputChange}
+                    className="w-full border rounded px-2 py-1 border-border"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Unit *</label>
+                  <input
+                    name="unit"
+                    value={formData.unit}
+                    onChange={handleInputChange}
+                    className={`w-full border rounded px-2 py-1 ${formErrors.unit ? 'border-red-500' : 'border-border'}`}
+                    required
+                  />
+                  {formErrors.unit && <p className="text-red-600 text-xs">{formErrors.unit}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Selling Price</label>
+                  <input
+                    name="selling_price"
+                    type="number"
+                    step="0.01"
+                    value={formData.selling_price}
+                    onChange={handleInputChange}
+                    className={`w-full border rounded px-2 py-1 ${formErrors.selling_price ? 'border-red-500' : 'border-border'}`}
+                  />
+                  {formErrors.selling_price && <p className="text-red-600 text-xs">{formErrors.selling_price}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Purchase Cost</label>
+                  <input
+                    name="purchase_cost"
+                    type="number"
+                    step="0.01"
+                    value={formData.purchase_cost}
+                    onChange={handleInputChange}
+                    className={`w-full border rounded px-2 py-1 ${formErrors.purchase_cost ? 'border-red-500' : 'border-border'}`}
+                  />
+                  {formErrors.purchase_cost && <p className="text-red-600 text-xs">{formErrors.purchase_cost}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Min Stock Level</label>
+                  <input
+                    name="min_stock_level"
+                    type="number"
+                    step="0.001"
+                    value={formData.min_stock_level}
+                    onChange={handleInputChange}
+                    className={`w-full border rounded px-2 py-1 ${formErrors.min_stock_level ? 'border-red-500' : 'border-border'}`}
+                  />
+                  {formErrors.min_stock_level && <p className="text-red-600 text-xs">{formErrors.min_stock_level}</p>}
+                </div>
+              </div>
+              <div className="flex justify-end space-x-2 mt-4">
+                <button
+                  type="button"
+                  onClick={() => { setShowAddModal(false); setFormErrors({}); setSuccessMessage(''); }}
+                  className="px-3 py-1 bg-gray-200 rounded"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitLoading}
+                  className="px-3 py-1 bg-accent text-white rounded"
+                >
+                  {submitLoading ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <div className="overflow-x-auto">
+        {!loading && (!error || products.length > 0) && (
+          filtered.length > 0 ? (
+            <table className="min-w-full bg-surface border border-border rounded-lg">
+              <thead>
+                <tr className="bg-surface">
+                  <th className="px-4 py-2 text-left text-secondary font-medium">Name</th>
+                  <th className="px-4 py-2 text-left text-secondary font-medium">SKU</th>
+                  <th className="px-4 py-2 text-left text-secondary font-medium">Barcode</th>
+                  <th className="px-4 py-2 text-left text-secondary font-medium">Category</th>
+                  <th className="px-4 py-2 text-left text-secondary font-medium">Unit</th>
+                  <th className="px-4 py-2 text-left text-secondary font-medium">Selling Price</th>
+                  <th className="px-4 py-2 text-left text-secondary font-medium">Purchase Cost</th>
+                  <th className="px-4 py-2 text-left text-secondary font-medium">Min Stock</th>
+                  <th className="px-4 py-2 text-left text-secondary font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((product) => (
+                  <tr key={product.id} className="border-t border-border">
+                    <td className="px-4 py-2">{product.name}</td>
+                    <td className="px-4 py-2">{product.sku}</td>
+                    <td className="px-4 py-2">{product.barcode}</td>
+                    <td className="px-4 py-2">{product.category_id}</td>
+                    <td className="px-4 py-2">{product.unit}</td>
+                    <td className="px-4 py-2">{product.selling_price}</td>
+                    <td className="px-4 py-2">{product.purchase_cost}</td>
+                    <td className="px-4 py-2">{product.min_stock_level}</td>
+                    <td className="px-4 py-2 space-x-2">
+                      <button type="button" onClick={() => startEdit(product)} className="text-sm text-accent hover:underline" title="Edit product" aria-label="Edit product">
+                <Pencil className="w-4 h-4 inline" />
+              </button>
+                      <button type="button" onClick={() => archiveProduct(product.id)} disabled={archiveLoadingIds.includes(product.id)} className="text-sm text-red-600 hover:underline" title="Archive product" aria-label="Archive product">
+                <ArchiveIcon className="w-4 h-4 inline" />
+              </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="text-center py-8 text-secondary">No products found</div>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
