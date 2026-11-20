@@ -54,6 +54,10 @@ function createMockClient({
   const client = {
     associationFilters: [],
     associationInsertPayload: null,
+    associationMutationFilters: [],
+    associationUpdatePayload: null,
+    associationUpdateCalled: false,
+    associationDeleteCalled: false,
 
     from: vi.fn((table) => {
       // Shops table – ownership lookup
@@ -128,36 +132,47 @@ function createMockClient({
           }),
 
           // UPDATE
-          update: vi.fn(() => ({
-            eq: vi.fn(() => ({
-              eq: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                  select: vi.fn(() => ({
-                    maybeSingle: vi.fn(async () => ({
-                      data: associationUpdateResult,
-                      error: associationUpdateError,
-                    })),
-                  })),
+          update: vi.fn((payload) => {
+            client.associationUpdatePayload = payload;
+            client.associationUpdateCalled = true;
+
+            const query = {
+              eq: vi.fn((column, value) => {
+                client.associationMutationFilters.push([column, value]);
+                return query;
+              }),
+
+              select: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({
+                  data: associationUpdateResult,
+                  error: associationUpdateError,
                 })),
               })),
-            })),
-          })),
+            };
+
+            return query;
+          }),
 
           // DELETE
-          delete: vi.fn(() => ({
-            eq: vi.fn(() => ({
-              eq: vi.fn(() => ({
-                eq: vi.fn(() => ({
-                  select: vi.fn(() => ({
-                    maybeSingle: vi.fn(async () => ({
-                      data: associationDeleteResult,
-                      error: associationDeleteError,
-                    })),
-                  })),
+          delete: vi.fn(() => {
+            client.associationDeleteCalled = true;
+
+            const query = {
+              eq: vi.fn((column, value) => {
+                client.associationMutationFilters.push([column, value]);
+                return query;
+              }),
+
+              select: vi.fn(() => ({
+                maybeSingle: vi.fn(async () => ({
+                  data: associationDeleteResult,
+                  error: associationDeleteError,
                 })),
               })),
-            })),
-          })),
+            };
+
+            return query;
+          }),
         };
       }
 
@@ -648,5 +663,191 @@ describe('Supplier Routes integration', () => {
         product_id: productId,
       })
     );
+  });
+
+  it('PATCH /:supplierId/products/:productId – owner can update association with all tenant filters', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+
+    const association = {
+      supplier_id: supplierId,
+      product_id: productId,
+      shop_id: shopId,
+      is_preferred: true,
+    };
+
+    const client = buildClient({
+      shopResult: { owner_id: ownerId },
+      associationUpdateResult: association,
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ ownerId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .patch(`/api/v1/suppliers/${supplierId}/products/${productId}`)
+      .query({ shop_id: shopId })
+      .set('Authorization', 'Bearer owner-token')
+      .send({ is_preferred: true });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual(association);
+    expect(client.associationUpdateCalled).toBe(true);
+    expect(client.associationUpdatePayload).toEqual({ is_preferred: true });
+    expect(client.associationMutationFilters).toEqual([
+      ['shop_id', shopId],
+      ['supplier_id', supplierId],
+      ['product_id', productId],
+    ]);
+  });
+
+  it('DELETE /:supplierId/products/:productId – owner can delete association with all tenant filters', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+
+    const association = {
+      supplier_id: supplierId,
+      product_id: productId,
+      shop_id: shopId,
+    };
+
+    const client = buildClient({
+      shopResult: { owner_id: ownerId },
+      associationDeleteResult: association,
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ ownerId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .delete(`/api/v1/suppliers/${supplierId}/products/${productId}`)
+      .query({ shop_id: shopId })
+      .set('Authorization', 'Bearer owner-token');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual(association);
+    expect(client.associationDeleteCalled).toBe(true);
+    expect(client.associationMutationFilters).toEqual([
+      ['shop_id', shopId],
+      ['supplier_id', supplierId],
+      ['product_id', productId],
+    ]);
+  });
+
+  it('PATCH association – staff with suppliers.manage permission can update', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+
+    const client = buildClient({
+      shopResult: { owner_id: 'other-owner' },
+      membershipResult: {
+        role: 'staff',
+        permissions: { suppliers: { manage: true } },
+      },
+      associationUpdateResult: {
+        shop_id: shopId,
+        supplier_id: supplierId,
+        product_id: productId,
+        is_preferred: true,
+      },
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ staffId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .patch(`/api/v1/suppliers/${supplierId}/products/${productId}`)
+      .query({ shop_id: shopId })
+      .set('Authorization', 'Bearer staff-token')
+      .send({ is_preferred: true });
+
+    expect(res.status).toBe(200);
+    expect(client.associationUpdateCalled).toBe(true);
+  });
+
+  it('DELETE association – staff with suppliers.manage permission can delete', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+
+    const client = buildClient({
+      shopResult: { owner_id: 'other-owner' },
+      membershipResult: {
+        role: 'staff',
+        permissions: { suppliers: { manage: true } },
+      },
+      associationDeleteResult: {
+        shop_id: shopId,
+        supplier_id: supplierId,
+        product_id: productId,
+      },
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ staffId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .delete(`/api/v1/suppliers/${supplierId}/products/${productId}`)
+      .query({ shop_id: shopId })
+      .set('Authorization', 'Bearer staff-token');
+
+    expect(res.status).toBe(200);
+    expect(client.associationDeleteCalled).toBe(true);
+  });
+
+  it('PATCH association – staff without suppliers.manage permission is denied', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+
+    const client = buildClient({
+      shopResult: { owner_id: 'other-owner' },
+      membershipResult: {
+        role: 'staff',
+        permissions: { suppliers: { manage: false } },
+      },
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ staffId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .patch(`/api/v1/suppliers/${supplierId}/products/${productId}`)
+      .query({ shop_id: shopId })
+      .set('Authorization', 'Bearer staff-token')
+      .send({ is_preferred: true });
+
+    expect(res.status).toBe(403);
+    expect(client.associationUpdateCalled).toBe(false);
+    expect(client.from).not.toHaveBeenCalledWith('product_suppliers');
+  });
+
+  it('DELETE association – staff without suppliers.manage permission is denied', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+
+    const client = buildClient({
+      shopResult: { owner_id: 'other-owner' },
+      membershipResult: {
+        role: 'staff',
+        permissions: { suppliers: { manage: false } },
+      },
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ staffId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .delete(`/api/v1/suppliers/${supplierId}/products/${productId}`)
+      .query({ shop_id: shopId })
+      .set('Authorization', 'Bearer staff-token');
+
+    expect(res.status).toBe(403);
+    expect(client.associationDeleteCalled).toBe(false);
+    expect(client.from).not.toHaveBeenCalledWith('product_suppliers');
   });
 });
