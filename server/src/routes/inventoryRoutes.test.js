@@ -5,6 +5,7 @@ import { createApp } from '../app.js';
 const shopId = 'f4b51d14-a59a-4a43-88e7-5f7637e2bbd4';
 const productId = 'dcbf4f09-2fb7-43b4-9f48-08f050136a0f';
 const ownerId = '1c1444fc-c664-49dc-8d81-112a6e455c7b';
+const validIdempotencyKey = 'a1111111-1111-4111-8111-111111111111';
 
 function createQuery(result) {
   const query = {
@@ -147,18 +148,22 @@ describe('inventory API foundation', () => {
     });
   });
 
-  it('passes only the verified token user ID to the inventory RPC', async () => {
+  it('passes verified token user ID and idempotency key to the inventory RPC', async () => {
     const { app, authClient, serviceClient } = createTestApp({});
     const response = await request(app)
       .post('/api/v1/inventory/movements')
       .set('Authorization', 'Bearer verified-token')
+      .set('Idempotency-Key', validIdempotencyKey)
       .send(receivingBody);
 
     expect(response.status).toBe(201);
     expect(authClient.auth.getUser).toHaveBeenCalledWith('verified-token');
     expect(serviceClient.rpc).toHaveBeenCalledWith(
-      'apply_stock_movement',
-      expect.objectContaining({ p_actor_user_id: ownerId }),
+      'apply_stock_movement_idempotent',
+      expect.objectContaining({
+        p_actor_user_id: ownerId,
+        p_idempotency_key: validIdempotencyKey,
+      }),
     );
   });
 
@@ -172,6 +177,7 @@ describe('inventory API foundation', () => {
     if (authorization) {
       call.set('Authorization', authorization);
     }
+    call.set('Idempotency-Key', validIdempotencyKey);
 
     const response = await call.send(receivingBody);
 
@@ -190,6 +196,7 @@ describe('inventory API foundation', () => {
     const response = await request(app)
       .post('/api/v1/inventory/movements')
       .set('Authorization', 'Bearer rejected-token')
+      .set('Idempotency-Key', validIdempotencyKey)
       .send(receivingBody);
 
     expect(response.status).toBe(401);
@@ -205,6 +212,7 @@ describe('inventory API foundation', () => {
     const response = await request(app)
       .post('/api/v1/inventory/movements')
       .set('Authorization', 'Bearer verified-token')
+      .set('Idempotency-Key', validIdempotencyKey)
       .send(receivingBody);
 
     expect(response.status).toBe(503);
@@ -216,6 +224,7 @@ describe('inventory API foundation', () => {
     const response = await request(app)
       .post('/api/v1/inventory/movements')
       .set('Authorization', 'Bearer verified-token')
+      .set('Idempotency-Key', validIdempotencyKey)
       .send(receivingBody);
 
     expect(response.status).toBe(404);
@@ -229,6 +238,7 @@ describe('inventory API foundation', () => {
     const response = await request(app)
       .post('/api/v1/inventory/movements')
       .set('Authorization', 'Bearer verified-token')
+      .set('Idempotency-Key', validIdempotencyKey)
       .send(receivingBody);
 
     expect(response.status).toBe(403);
@@ -246,6 +256,7 @@ describe('inventory API foundation', () => {
     const response = await request(app)
       .post('/api/v1/inventory/movements')
       .set('Authorization', 'Bearer verified-token')
+      .set('Idempotency-Key', validIdempotencyKey)
       .send(receivingBody);
 
     expect(response.status).toBe(403);
@@ -260,6 +271,7 @@ describe('inventory API foundation', () => {
     const response = await request(app)
       .post('/api/v1/inventory/movements')
       .set('Authorization', 'Bearer verified-token')
+      .set('Idempotency-Key', validIdempotencyKey)
       .send(receivingBody);
 
     expect(response.status).toBe(403);
@@ -271,6 +283,7 @@ describe('inventory API foundation', () => {
     const response = await request(app)
       .post('/api/v1/inventory/movements')
       .set('Authorization', 'Bearer verified-token')
+      .set('Idempotency-Key', validIdempotencyKey)
       .send({ ...receivingBody, actor_user_id: productId });
 
     expect(response.status).toBe(400);
@@ -288,6 +301,7 @@ describe('inventory API foundation', () => {
     const response = await request(app)
       .post('/api/v1/inventory/movements')
       .set('Authorization', 'Bearer verified-token')
+      .set('Idempotency-Key', validIdempotencyKey)
       .send(receivingBody);
 
     expect(response.status).toBe(403);
@@ -305,12 +319,16 @@ describe('inventory API foundation', () => {
     const response = await request(app)
       .post('/api/v1/inventory/movements')
       .set('Authorization', 'Bearer verified-token')
+      .set('Idempotency-Key', validIdempotencyKey)
       .send(receivingBody);
 
     expect(response.status).toBe(201);
     expect(serviceClient.rpc).toHaveBeenCalledWith(
-      'apply_stock_movement',
-      expect.objectContaining({ p_actor_user_id: ownerId }),
+      'apply_stock_movement_idempotent',
+      expect.objectContaining({
+        p_actor_user_id: ownerId,
+        p_idempotency_key: validIdempotencyKey,
+      }),
     );
   });
 
@@ -327,6 +345,7 @@ describe('inventory API foundation', () => {
       const response = await request(app)
         .post('/api/v1/inventory/movements')
         .set('Authorization', 'Bearer verified-token')
+        .set('Idempotency-Key', validIdempotencyKey)
         .send({
           shop_id: shopId,
           product_id: productId,
@@ -351,6 +370,7 @@ describe('inventory API foundation', () => {
       const response = await request(app)
         .post('/api/v1/inventory/movements')
         .set('Authorization', 'Bearer verified-token')
+        .set('Idempotency-Key', validIdempotencyKey)
         .send({
           shop_id: shopId,
           product_id: productId,
@@ -359,12 +379,85 @@ describe('inventory API foundation', () => {
 
       expect(response.status).toBe(201);
       expect(serviceClient.rpc).toHaveBeenCalledWith(
-        'apply_stock_movement',
+        'apply_stock_movement_idempotent',
         expect.objectContaining({
           p_movement_type: body.movement_type,
           p_actor_user_id: ownerId,
+          p_idempotency_key: validIdempotencyKey,
         }),
       );
     },
   );
+
+  describe('idempotency key validation', () => {
+    it.each([
+      ['missing key', undefined],
+      ['empty key', ''],
+      ['whitespace-only key', '   '],
+      ['malformed non-uuid key', 'not-a-valid-uuid'],
+      ['uppercase UUID key', 'A1111111-1111-4111-8111-111111111111'],
+      [
+        'UUID containing internal whitespace',
+        validIdempotencyKey.slice(0, 8) + ' ' + validIdempotencyKey.slice(9),
+      ],
+      ['oversized key with trailing characters', validIdempotencyKey + '-extra-length'],
+      ['UUID version 1 instead of version 4', 'a1111111-1111-1111-8111-111111111111'],
+      ['UUID invalid variant character', 'a1111111-1111-4111-c111-111111111111'],
+    ])('rejects %s with HTTP 400 invalid_idempotency_key and does not call RPC', async (desc, key) => {
+      const { app, serviceClient } = createTestApp({});
+      const call = request(app)
+        .post('/api/v1/inventory/movements')
+        .set('Authorization', 'Bearer verified-token');
+
+      if (key !== undefined) {
+        call.set('Idempotency-Key', key);
+      }
+
+      const response = await call.send(receivingBody);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        success: false,
+        error: {
+          code: 'invalid_idempotency_key',
+          message: expect.any(String),
+        },
+      });
+      expect(serviceClient.rpc).not.toHaveBeenCalled();
+    });
+
+    it('rejects an idempotency key supplied only in request body', async () => {
+      const { app, serviceClient } = createTestApp({});
+      const response = await request(app)
+        .post('/api/v1/inventory/movements')
+        .set('Authorization', 'Bearer verified-token')
+        .send({
+          ...receivingBody,
+          idempotency_key: validIdempotencyKey,
+        });
+
+      expect(response.status).toBe(400);
+      expect(serviceClient.rpc).not.toHaveBeenCalled();
+    });
+
+    it('reaches the service wrapper and passes the exact idempotency key', async () => {
+      const { app, serviceClient } = createTestApp({});
+      const testKey = 'e573e04e-e17f-4ca2-8db8-4f815f9b4a11';
+
+      const response = await request(app)
+        .post('/api/v1/inventory/movements')
+        .set('Authorization', 'Bearer verified-token')
+        .set('Idempotency-Key', testKey)
+        .send(receivingBody);
+
+      expect(response.status).toBe(201);
+      expect(serviceClient.rpc).toHaveBeenCalledWith(
+        'apply_stock_movement_idempotent',
+        expect.objectContaining({
+          p_idempotency_key: testKey,
+          p_actor_user_id: ownerId,
+        }),
+      );
+    });
+  });
 });
