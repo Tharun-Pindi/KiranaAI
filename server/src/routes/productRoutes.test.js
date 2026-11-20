@@ -3,16 +3,12 @@
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import request from 'supertest';
-// import { createApp } from '../app.js'; // Removed per updated test setup
 import { createProductRouter } from './productRoutes.js';
 import * as productService from '../services/productService.js';
 import { ApiError } from '../errors/ApiError.js';
 import express from 'express';
 import { errorHandler } from '../middleware/errorHandler.js';
 
-// -----------------------------------------------------------------------------
-// Test data (valid UUIDs) – same as category tests
-// -----------------------------------------------------------------------------
 const shopId = '11111111-1111-4111-8111-111111111111';
 const ownerId = '22222222-2222-4222-8222-222222222222';
 const staffId = '33333333-3333-4333-8333-333333333333';
@@ -136,7 +132,7 @@ describe('product API integration', () => {
       .query({ shop_id: shopId });
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ success: true, data: sampleProducts });
-    expect(productService.getProducts).toHaveBeenCalledWith(expect.any(Object), shopId, {});
+    expect(productService.getProducts).toHaveBeenCalledWith(expect.any(Object), shopId, {}, 'owner');
   });
 
   // 6. Owner can create a product.
@@ -151,7 +147,22 @@ describe('product API integration', () => {
       .send(newProd);
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ success: true, data: created });
-    expect(productService.createProduct).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining(newProd));
+    expect(productService.createProduct).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining(newProd), 'owner');
+  });
+
+  // New test: Owner can create product with purchase_cost
+  it('owner can create product with purchase_cost', async () => {
+    const newProd = { shop_id: shopId, name: 'Apple', purchase_cost: 5.67 };
+    const created = { id: productId, ...newProd };
+    vi.spyOn(productService, 'createProduct').mockResolvedValue(created);
+    const { app } = createTestApp();
+    const response = await request(app)
+      .post('/api/v1/products')
+      .set('Authorization', 'Bearer verified-token')
+      .send(newProd);
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({ success: true, data: created });
+    expect(productService.createProduct).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining(newProd), 'owner');
   });
 
   // 7. Invalid product creation body returns 400.
@@ -163,6 +174,18 @@ describe('product API integration', () => {
       .set('Authorization', 'Bearer verified-token')
       .send(badBody);
     expect(response.status).toBe(400);
+    expect(productService.createProduct).not.toHaveBeenCalled();
+  });
+
+  // New test: Staff POST with purchase_cost forbidden
+  it('staff POST with purchase_cost receives 403 and service not called', async () => {
+    const staffMember = { role: 'staff', permissions: { products: { manage: true } } };
+    const { app } = createTestApp({ authenticatedUserId: staffId, member: staffMember });
+    const response = await request(app)
+      .post('/api/v1/products')
+      .set('Authorization', 'Bearer verified-token')
+      .send({ shop_id: shopId, name: 'X', purchase_cost: 9.99 });
+    expect(response.status).toBe(403);
     expect(productService.createProduct).not.toHaveBeenCalled();
   });
 
@@ -179,7 +202,36 @@ describe('product API integration', () => {
       .send(updates);
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ success: true, data: updated });
-    expect(productService.updateProduct).toHaveBeenCalledWith(expect.any(Object), shopId, productId, updates);
+    expect(productService.updateProduct).toHaveBeenCalledWith(expect.any(Object), shopId, productId, updates, 'owner');
+  });
+
+  // New test: Owner can update purchase_cost
+  it('owner can update purchase_cost', async () => {
+    const updates = { purchase_cost: 8.88 };
+    const updated = { id: productId, shop_id: shopId, ...updates };
+    vi.spyOn(productService, 'updateProduct').mockResolvedValue(updated);
+    const { app } = createTestApp();
+    const response = await request(app)
+      .patch(`/api/v1/products/${productId}`)
+      .set('Authorization', 'Bearer verified-token')
+      .query({ shop_id: shopId })
+      .send(updates);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ success: true, data: updated });
+    expect(productService.updateProduct).toHaveBeenCalledWith(expect.any(Object), shopId, productId, updates, 'owner');
+  });
+
+  // New test: Staff PATCH with purchase_cost forbidden
+  it('staff PATCH with purchase_cost receives 403 and service not called', async () => {
+    const staffMember = { role: 'staff', permissions: { products: { manage: true } } };
+    const { app } = createTestApp({ authenticatedUserId: staffId, member: staffMember });
+    const response = await request(app)
+      .patch(`/api/v1/products/${productId}`)
+      .set('Authorization', 'Bearer verified-token')
+      .query({ shop_id: shopId })
+      .send({ purchase_cost: 12.34 });
+    expect(response.status).toBe(403);
+    expect(productService.updateProduct).not.toHaveBeenCalled();
   });
 
   // 9. Invalid productId on PATCH returns 400.
@@ -205,7 +257,7 @@ describe('product API integration', () => {
       .query({ shop_id: shopId });
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ success: true, data: archived });
-    expect(productService.archiveProduct).toHaveBeenCalledWith(expect.any(Object), shopId, productId);
+    expect(productService.archiveProduct).toHaveBeenCalledWith(expect.any(Object), shopId, productId, 'owner');
   });
 
   // 11. Staff without products.manage cannot create.
@@ -232,7 +284,7 @@ describe('product API integration', () => {
       .send({ shop_id: shopId, name: 'X' });
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ success: true, data: created });
-    expect(productService.createProduct).toHaveBeenCalled();
+    expect(productService.createProduct).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ shop_id: shopId, name: 'X' }), 'staff');
   });
 
   // 13. Cross‑shop access denied.

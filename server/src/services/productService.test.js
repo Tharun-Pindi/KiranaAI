@@ -11,11 +11,16 @@ import {
 import { ApiError } from '../errors/ApiError.js';
 
 // Helper to create a mock query chain for SELECT operations
-function createSelectQuery({ data = [], error = null }) {
+function createSelectQuery({ data = [], error = null } = {}) {
   const query = {
     eq: vi.fn(() => query),
     order: vi.fn(async () => ({ data, error })),
-    select: vi.fn(() => query),
+    // select now records selected columns
+    select: vi.fn((cols) => {
+      // store selected columns on query for later inspection
+      query._selected = cols;
+      return query;
+    }),
   };
   return query;
 }
@@ -30,46 +35,65 @@ function mockClient({
   archiveResult,
   archiveError,
 } = {}) {
+  const selectedColumns = [];
   const query = createSelectQuery(selectResult || { data: [], error: null });
+  // wrap the original select to capture columns
+  const originalSelect = query.select;
+  query.select = vi.fn((cols) => {
+    selectedColumns.push(cols);
+    return originalSelect(cols);
+  });
 
   // Insert chain
   const insertChain = {
-    select: vi.fn(() => ({
-      single: vi.fn(async () => ({ data: insertResult, error: insertError })),
-    })),
+    select: vi.fn((cols) => {
+      selectedColumns.push(cols);
+      return {
+        single: vi.fn(async () => ({ data: insertResult, error: insertError })),
+      };
+    }),
   };
 
   // Update chain (used for update)
   const updateChain = {
     eq: vi.fn(() => ({
       eq: vi.fn(() => ({
-        select: vi.fn(() => ({
-          maybeSingle: vi.fn(async () => ({ data: updateResult, error: updateError })),
-        })),
+        select: vi.fn((cols) => {
+          selectedColumns.push(cols);
+          return {
+            maybeSingle: vi.fn(async () => ({ data: updateResult, error: updateError })),
+          };
+        }),
       })),
     })),
   };
 
-  // Archive uses same shape as update but may have different result
+  // Archive chain (same shape as update)
   const archiveChain = {
     eq: vi.fn(() => ({
       eq: vi.fn(() => ({
-        single: vi.fn(async () => ({ data: archiveResult, error: archiveError })),
+        select: vi.fn((cols) => {
+          selectedColumns.push(cols);
+          return {
+            maybeSingle: vi.fn(async () => ({ data: archiveResult, error: archiveError })),
+          };
+        }),
       })),
     })),
   };
 
   return {
+    selectedColumns,
     from: vi.fn((table) => {
       if (table === 'products') {
         return {
           select: query.select,
           eq: query.eq,
           order: query.order,
-          // For getProducts we use the select chain directly
-          // For create, update, archive we replace methods as needed
           insert: vi.fn(() => insertChain),
-          update: vi.fn(() => (updateResult !== undefined || updateError !== undefined ? updateChain : archiveChain)),
+          update: vi.fn(() =>
+            updateResult !== undefined || updateError !== undefined ? updateChain : archiveChain
+          ),
         };
       }
       return {};
@@ -81,10 +105,13 @@ describe('productService', () => {
   // 1. getProducts excludes archived by default
   it('fetches products excluding archived by default', async () => {
     const client = mockClient({
-      selectResult: { data: [
-        { id: 'p1', name: 'A', is_archived: false },
-        { id: 'p2', name: 'B', is_archived: true },
-      ], error: null },
+      selectResult: {
+        data: [
+          { id: 'p1', name: 'A', is_archived: false },
+          { id: 'p2', name: 'B', is_archived: true },
+        ],
+        error: null,
+      },
     });
     const data = await getProducts(client, 'shop-uuid');
     expect(data).toEqual([
@@ -99,10 +126,13 @@ describe('productService', () => {
   // 2. getProducts with includeArchived = true returns all
   it('includes archived when includeArchived flag is true', async () => {
     const client = mockClient({
-      selectResult: { data: [
-        { id: 'p1', name: 'A', is_archived: false },
-        { id: 'p2', name: 'B', is_archived: true },
-      ], error: null },
+      selectResult: {
+        data: [
+          { id: 'p1', name: 'A', is_archived: false },
+          { id: 'p2', name: 'B', is_archived: true },
+        ],
+        error: null,
+      },
     });
     const data = await getProducts(client, 'shop-uuid', { includeArchived: true });
     expect(data).toEqual([
@@ -188,5 +218,67 @@ describe('productService', () => {
   it('maps other errors to 500 on archive', async () => {
     const client = mockClient({ archiveError: { code: 'XYZ' } });
     await expect(archiveProduct(client, 'shop-uuid', 'p1')).rejects.toMatchObject({ status: 500 });
+  });
+});
+
+// Column selection regression tests
+describe('productService column selection', () => {
+  // Staff getProducts should not select purchase_cost
+  it('staff getProducts excludes purchase_cost column', async () => {
+    const client = mockClient({ selectResult: { data: [], error: null } });
+    await getProducts(client, 'shop-uuid', {}, 'staff');
+    expect(client.selectedColumns[0]).not.toContain('purchase_cost');
+  });
+
+  // Owner getProducts should select *
+  it('owner getProducts selects all columns', async () => {
+    const client = mockClient({ selectResult: { data: [], error: null } });
+    await getProducts(client, 'shop-uuid', {}, 'owner');
+    expect(client.selectedColumns[0]).toBe('*');
+  });
+
+  // Staff createProduct selects safe columns
+  it('staff createProduct uses safe column list', async () => {
+    const newProd = { name: 'Foo', shop_id: 'shop-uuid' };
+    const client = mockClient({ insertResult: { id: 'id', ...newProd } });
+    await createProduct(client, newProd);
+    expect(client.selectedColumns[0]).not.toContain('purchase_cost');
+  });
+
+  // Owner createProduct selects *
+  it('owner createProduct selects *', async () => {
+    const newProd = { name: 'Foo', shop_id: 'shop-uuid' };
+    const client = mockClient({ insertResult: { id: 'id', ...newProd } });
+    await createProduct(client, newProd, 'owner'); // assuming third arg role if needed; if not, still works
+    // In our mock, createProduct will call select; capture first selected column
+    expect(client.selectedColumns[0]).toBe('*');
+  });
+
+  // Staff updateProduct selects safe columns
+  it('staff updateProduct uses safe column list', async () => {
+    const client = mockClient({ updateResult: { id: 'p1', name: 'Bar' } });
+    await updateProduct(client, 'shop-uuid', 'p1', { name: 'Bar' }, 'staff');
+    expect(client.selectedColumns[0]).not.toContain('purchase_cost');
+  });
+
+  // Owner updateProduct selects *
+  it('owner updateProduct selects *', async () => {
+    const client = mockClient({ updateResult: { id: 'p1', name: 'Bar' } });
+    await updateProduct(client, 'shop-uuid', 'p1', { name: 'Bar' }, 'owner');
+    expect(client.selectedColumns[0]).toBe('*');
+  });
+
+  // Staff archiveProduct selects safe columns
+  it('staff archiveProduct uses safe column list', async () => {
+    const client = mockClient({ archiveResult: { id: 'p1', is_archived: true } });
+    await archiveProduct(client, 'shop-uuid', 'p1', 'staff');
+    expect(client.selectedColumns[0]).not.toContain('purchase_cost');
+  });
+
+  // Owner archiveProduct selects *
+  it('owner archiveProduct selects *', async () => {
+    const client = mockClient({ archiveResult: { id: 'p1', is_archived: true } });
+    await archiveProduct(client, 'shop-uuid', 'p1', 'owner');
+    expect(client.selectedColumns[0]).toBe('*');
   });
 });

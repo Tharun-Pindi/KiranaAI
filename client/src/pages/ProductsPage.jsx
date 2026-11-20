@@ -5,7 +5,10 @@ import { useShop } from "../context/ShopContext.jsx";
 
 export default function ProductsPage() {
   const requestIdRef = useRef(0);
-  const { currentShop } = useShop();
+  const { currentShop, currentMembership, hasPermission } = useShop();
+  const isOwner = currentMembership?.role === "owner";
+  const canManage = isOwner || hasPermission("products", "manage");
+
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
@@ -33,57 +36,59 @@ export default function ProductsPage() {
     setEditMode(true);
     setEditingProduct(product);
     setFormData({
-      name: product.name || '',
-      description: product.description || '',
-      category_id: product.category_id || '',
-      sku: product.sku || '',
-      barcode: product.barcode || '',
-      unit: product.unit || '',
-      selling_price: product.selling_price?.toString() || '',
-      purchase_cost: product.purchase_cost?.toString() || '',
-      min_stock_level: product.min_stock_level?.toString() || '',
+      name: product.name || "",
+      description: product.description || "",
+      category_id: product.category_id || "",
+      sku: product.sku || "",
+      barcode: product.barcode || "",
+      unit: product.unit || "",
+      selling_price: product.selling_price?.toString() || "",
+      purchase_cost: isOwner ? product.purchase_cost?.toString() || "" : "",
+      min_stock_level: product.min_stock_level?.toString() || "",
     });
     setShowAddModal(true);
     setFormErrors({});
-    setSuccessMessage('');
+    setSuccessMessage("");
   };
 
-
-    const handleAddClick = () => {
-    // Ensure add mode
+  const handleAddClick = () => {
     setEditMode(false);
     setEditingProduct(null);
     if (!currentShop?.id) {
-      setError('No active shop selected');
+      setError("No active shop selected");
       return;
     }
     setShowAddModal(true);
     setFormErrors({});
-    setSuccessMessage('');
+    setSuccessMessage("");
+    // reset form fields for new product
+    setFormData({
+      name: "",
+      description: "",
+      category_id: "",
+      sku: "",
+      barcode: "",
+      unit: "",
+      selling_price: "",
+      purchase_cost: "",
+      min_stock_level: "",
+    });
   };
-
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-
   const fetchProducts = useCallback(async (shopId, abortSignal, requestId) => {
-    // Only set loading for the latest request
     if (requestId === requestIdRef.current) setLoading(true);
     setError(null);
     try {
       const response = await apiClient.get(`/products?shop_id=${shopId}`, { signal: abortSignal });
       const data = response.data?.data || [];
-      if (requestId === requestIdRef.current) {
-        setProducts(data);
-      }
+      if (requestId === requestIdRef.current) setProducts(data);
     } catch (err) {
-      if (err.name === "CanceledError" || err.code === "ERR_CANCELED") {
-        // Request cancelled, do nothing
-        return;
-      }
+      if (err.name === "CanceledError" || err.code === "ERR_CANCELED") return;
       const msg = err?.response?.data?.error?.message || err?.message || "Failed to load products";
       if (requestId === requestIdRef.current) setError(msg);
     } finally {
@@ -91,21 +96,21 @@ export default function ProductsPage() {
     }
   }, []);
 
-    const handleSubmit = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!currentShop?.id) {
-      setError('No active shop selected');
+      setError("No active shop selected");
       return;
     }
     const errors = {};
-    if (!formData.name.trim()) errors.name = 'Name is required';
-    if (!formData.unit.trim()) errors.unit = 'Unit is required';
+    if (!formData.name.trim()) errors.name = "Name is required";
+    if (!formData.unit.trim()) errors.unit = "Unit is required";
     const selling = parseFloat(formData.selling_price);
-    if (formData.selling_price && (isNaN(selling) || selling < 0)) errors.selling_price = 'Must be a non‑negative number';
+    if (formData.selling_price && (isNaN(selling) || selling < 0)) errors.selling_price = "Must be a non‑negative number";
     const purchase = parseFloat(formData.purchase_cost);
-    if (formData.purchase_cost && (isNaN(purchase) || purchase < 0)) errors.purchase_cost = 'Must be a non‑negative number';
+    if (isOwner && formData.purchase_cost && (isNaN(purchase) || purchase < 0)) errors.purchase_cost = "Must be a non‑negative number";
     const minStock = parseFloat(formData.min_stock_level);
-    if (formData.min_stock_level && (isNaN(minStock) || minStock < 0)) errors.min_stock_level = 'Must be a non‑negative number';
+    if (formData.min_stock_level && (isNaN(minStock) || minStock < 0)) errors.min_stock_level = "Must be a non‑negative number";
     if (Object.keys(errors).length) {
       setFormErrors(errors);
       return;
@@ -115,37 +120,36 @@ export default function ProductsPage() {
     setError(null);
     try {
       const payload = {
-  name: formData.name.trim(),
-  description: formData.description || null,
-  category_id: formData.category_id || null,
-  sku: formData.sku || null,
-  barcode: formData.barcode || null,
-  unit: formData.unit.trim() || 'piece',
-  selling_price: formData.selling_price ? parseFloat(formData.selling_price) : undefined,
-  purchase_cost: formData.purchase_cost ? parseFloat(formData.purchase_cost) : undefined,
-  min_stock_level: formData.min_stock_level ? parseFloat(formData.min_stock_level) : undefined,
-};
+        name: formData.name.trim(),
+        description: formData.description || null,
+        category_id: formData.category_id || null,
+        sku: formData.sku || null,
+        barcode: formData.barcode || null,
+        unit: formData.unit.trim() || "piece",
+        selling_price: formData.selling_price ? parseFloat(formData.selling_price) : undefined,
+        // include purchase_cost only for owners
+        ...(isOwner && formData.purchase_cost !== "" ? { purchase_cost: parseFloat(formData.purchase_cost) } : {}),
+        min_stock_level: formData.min_stock_level ? parseFloat(formData.min_stock_level) : undefined,
+      };
+      // remove undefined fields
       Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
       if (editMode && editingProduct) {
-        // Edit existing product
         await apiClient.patch(`/products/${editingProduct.id}?shop_id=${currentShop.id}`, payload);
-        setSuccessMessage('Product updated successfully');
+        setSuccessMessage("Product updated successfully");
       } else {
-        // Add new product (include shop_id)
-        await apiClient.post('/products', { ...payload, shop_id: currentShop.id });
-        setSuccessMessage('Product added successfully');
+        await apiClient.post("/products", { ...payload, shop_id: currentShop.id });
+        setSuccessMessage("Product added successfully");
       }
       setShowAddModal(false);
-      // Refresh product list
+      // refresh list
       requestIdRef.current += 1;
       const controller = new AbortController();
       fetchProducts(currentShop.id, controller.signal, requestIdRef.current);
     } catch (err) {
-      const msg = err?.response?.data?.error?.message || err?.message || (editMode ? 'Failed to update product' : 'Failed to add product');
+      const msg = err?.response?.data?.error?.message || err?.message || (editMode ? "Failed to update product" : "Failed to add product");
       setError(msg);
     } finally {
       setSubmitLoading(false);
-      // Reset edit mode after submit
       if (editMode) {
         setEditMode(false);
         setEditingProduct(null);
@@ -153,21 +157,15 @@ export default function ProductsPage() {
     }
   };
 
-
-
-
-
   useEffect(() => {
-    // Increment request ID for this fetch
     requestIdRef.current += 1;
     const currentRequestId = requestIdRef.current;
     if (!currentShop?.id) {
-      // No active shop – clear state
       setProducts([]);
       setLoading(false);
       setError(null);
-      // Reset add product modal state
       setShowAddModal(false);
+      // Reset form state when shop changes or is cleared
       setFormData({
         name: "",
         description: "",
@@ -183,11 +181,10 @@ export default function ProductsPage() {
       setSuccessMessage("");
       return;
     }
-
-    // Clear previous data when shop changes
     setProducts([]);
     setError(null);
     setShowAddModal(false);
+    // Reset form state when switching shops
     setFormData({
       name: "",
       description: "",
@@ -201,68 +198,37 @@ export default function ProductsPage() {
     });
     setFormErrors({});
     setSuccessMessage("");
-
     const controller = new AbortController();
     fetchProducts(currentShop.id, controller.signal, currentRequestId);
-
-    // Cleanup aborts previous request on shop change or unmount
     return () => {
       controller.abort();
     };
   }, [currentShop?.id, fetchProducts]);
-
-
 
   const archiveProduct = async (productId) => {
     if (!currentShop?.id) {
       setError("No active shop selected");
       return;
     }
-
     if (!productId) {
       setError("Product ID is required");
       return;
     }
-
-    if (archiveLoadingIds.includes(productId)) {
-      return;
-    }
-
-    if (!window.confirm("Are you sure you want to archive this product?")) {
-      return;
-    }
-
-    setArchiveLoadingIds((prev) =>
-      prev.includes(productId) ? prev : [...prev, productId]
-    );
-
+    if (archiveLoadingIds.includes(productId)) return;
+    if (!window.confirm("Are you sure you want to archive this product?")) return;
+    setArchiveLoadingIds((prev) => (prev.includes(productId) ? prev : [...prev, productId]));
     try {
-      await apiClient.patch(
-        `/products/${productId}/archive?shop_id=${currentShop.id}`
-      );
-
+      await apiClient.patch(`/products/${productId}/archive?shop_id=${currentShop.id}`);
       setError("");
       setSuccessMessage("Product archived successfully");
-
       requestIdRef.current += 1;
       const controller = new AbortController();
-
-      await fetchProducts(
-        currentShop.id,
-        controller.signal,
-        requestIdRef.current
-      );
+      await fetchProducts(currentShop.id, controller.signal, requestIdRef.current);
     } catch (err) {
-      const message =
-        err?.response?.data?.error?.message ||
-        err?.message ||
-        "Failed to archive product";
-
+      const message = err?.response?.data?.error?.message || err?.message || "Failed to archive product";
       setError(message);
     } finally {
-      setArchiveLoadingIds((prev) =>
-        prev.filter((id) => id !== productId)
-      );
+      setArchiveLoadingIds((prev) => prev.filter((id) => id !== productId));
     }
   };
 
@@ -287,30 +253,49 @@ export default function ProductsPage() {
             onChange={(e) => setSearch(e.target.value)}
             className="rounded border border-border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent"
           />
-          <button className="px-4 py-2 bg-accent text-white rounded hover:bg-accent/90 transition" onClick={handleAddClick}>
-            Add Product
-          </button>
+          {canManage && (
+            <button className="px-4 py-2 bg-accent text-white rounded hover:bg-accent/90 transition" onClick={handleAddClick}>
+              Add Product
+            </button>
+          )}
         </div>
       </div>
 
       {loading && <div className="text-center py-4 text-primary">Loading products…</div>}
       {error && <div className="text-center py-4 text-red-600">{error}</div>}
-	{successMessage && !showAddModal && (
-  <div role="status" className="text-center py-4 text-green-600">
-    {successMessage}
-  </div>
-)}
+      {successMessage && !showAddModal && (
+        <div role="status" className="text-center py-4 text-green-600">
+          {successMessage}
+        </div>
+      )}
+
       {/* Add Product Modal */}
       {showAddModal && (
         <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
           <div className="bg-surface p-6 rounded-lg w-full max-w-md">
-            <h2 className="text-xl font-semibold mb-4">{editMode ? 'Edit Product' : 'Add Product'}</h2>
+            <h2 className="text-xl font-semibold mb-4">{editMode ? "Edit Product" : "Add Product"}</h2>
             {successMessage && <div className="text-green-600 mb-2">{successMessage}</div>}
             <form onSubmit={handleSubmit}>
               <div className="grid grid-cols-2 gap-4">
+                {isOwner && (
+                  <div>
+                    <label className="block text-sm font-medium mb-1" htmlFor="purchase_cost">Purchase Cost</label>
+                    <input
+                      id="purchase_cost"
+                      name="purchase_cost"
+                      type="number"
+                      step="0.01"
+                      value={formData.purchase_cost}
+                      onChange={handleInputChange}
+                      className={`w-full border rounded px-2 py-1 ${formErrors.purchase_cost ? 'border-red-500' : 'border-border'}`}
+                    />
+                    {formErrors.purchase_cost && <p className="text-red-600 text-xs">{formErrors.purchase_cost}</p>}
+                  </div>
+                )}
                 <div>
-                  <label className="block text-sm font-medium mb-1">Name *</label>
+                  <label className="block text-sm font-medium mb-1" htmlFor="product-name">Name *</label>
                   <input
+                    id="product-name"
                     name="name"
                     value={formData.name}
                     onChange={handleInputChange}
@@ -358,8 +343,9 @@ export default function ProductsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Unit *</label>
+                  <label className="block text-sm font-medium mb-1" htmlFor="product-unit">Unit *</label>
                   <input
+                    id="product-unit"
                     name="unit"
                     value={formData.unit}
                     onChange={handleInputChange}
@@ -381,18 +367,6 @@ export default function ProductsPage() {
                   {formErrors.selling_price && <p className="text-red-600 text-xs">{formErrors.selling_price}</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Purchase Cost</label>
-                  <input
-                    name="purchase_cost"
-                    type="number"
-                    step="0.01"
-                    value={formData.purchase_cost}
-                    onChange={handleInputChange}
-                    className={`w-full border rounded px-2 py-1 ${formErrors.purchase_cost ? 'border-red-500' : 'border-border'}`}
-                  />
-                  {formErrors.purchase_cost && <p className="text-red-600 text-xs">{formErrors.purchase_cost}</p>}
-                </div>
-                <div>
                   <label className="block text-sm font-medium mb-1">Min Stock Level</label>
                   <input
                     name="min_stock_level"
@@ -408,7 +382,7 @@ export default function ProductsPage() {
               <div className="flex justify-end space-x-2 mt-4">
                 <button
                   type="button"
-                  onClick={() => { setShowAddModal(false); setFormErrors({}); setSuccessMessage(''); }}
+                  onClick={() => { setShowAddModal(false); setFormErrors({}); setSuccessMessage(""); }}
                   className="px-3 py-1 bg-gray-200 rounded"
                 >
                   Cancel
@@ -418,7 +392,7 @@ export default function ProductsPage() {
                   disabled={submitLoading}
                   className="px-3 py-1 bg-accent text-white rounded"
                 >
-                  {submitLoading ? 'Saving…' : 'Save'}
+                  {submitLoading ? "Saving…" : "Save"}
                 </button>
               </div>
             </form>
@@ -438,7 +412,7 @@ export default function ProductsPage() {
                   <th className="px-4 py-2 text-left text-secondary font-medium">Category</th>
                   <th className="px-4 py-2 text-left text-secondary font-medium">Unit</th>
                   <th className="px-4 py-2 text-left text-secondary font-medium">Selling Price</th>
-                  <th className="px-4 py-2 text-left text-secondary font-medium">Purchase Cost</th>
+                  {isOwner && <th className="px-4 py-2 text-left text-secondary font-medium">Purchase Cost</th>}
                   <th className="px-4 py-2 text-left text-secondary font-medium">Min Stock</th>
                   <th className="px-4 py-2 text-left text-secondary font-medium">Actions</th>
                 </tr>
@@ -452,15 +426,19 @@ export default function ProductsPage() {
                     <td className="px-4 py-2">{product.category_id}</td>
                     <td className="px-4 py-2">{product.unit}</td>
                     <td className="px-4 py-2">{product.selling_price}</td>
-                    <td className="px-4 py-2">{product.purchase_cost}</td>
+                    {isOwner && <td className="px-4 py-2">{product.purchase_cost}</td>}
                     <td className="px-4 py-2">{product.min_stock_level}</td>
                     <td className="px-4 py-2 space-x-2">
-                      <button type="button" onClick={() => startEdit(product)} className="text-sm text-accent hover:underline" title="Edit product" aria-label="Edit product">
-                <Pencil className="w-4 h-4 inline" />
-              </button>
-                      <button type="button" onClick={() => archiveProduct(product.id)} disabled={archiveLoadingIds.includes(product.id)} className="text-sm text-red-600 hover:underline" title="Archive product" aria-label="Archive product">
-                <ArchiveIcon className="w-4 h-4 inline" />
-              </button>
+                      {canManage && (
+                        <>
+                          <button type="button" onClick={() => startEdit(product)} className="text-sm text-accent hover:underline" title="Edit product" aria-label="Edit product">
+                            <Pencil className="w-4 h-4 inline" />
+                          </button>
+                          <button type="button" onClick={() => archiveProduct(product.id)} disabled={archiveLoadingIds.includes(product.id)} className="text-sm text-red-600 hover:underline" title="Archive product" aria-label="Archive product">
+                            <ArchiveIcon className="w-4 h-4 inline" />
+                          </button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 ))}

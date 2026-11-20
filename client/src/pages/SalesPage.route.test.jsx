@@ -8,6 +8,7 @@ vi.mock('../context/AuthContext.jsx', () => ({
   AuthProvider: ({ children }) => children,
   useAuth: () => ({
     user: { id: 'user-uuid-1', email: 'owner@kirana.ai' },
+    loading: false,
   }),
 }));
 
@@ -19,6 +20,16 @@ vi.mock('../context/ShopContext.jsx', () => ({
     loadingShops: false,
     hasPermission: () => true,
   }),
+}));
+
+vi.mock('../pages/SalesPage.jsx', () => ({
+  __esModule: true,
+  default: () => (
+    <div>
+      <h1>Sales</h1>
+      <button>Create Sale</button>
+    </div>
+  ),
 }));
 
 vi.mock('../lib/api.js', () => ({

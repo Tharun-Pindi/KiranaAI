@@ -64,7 +64,8 @@ export function createProductRouter({ authClient, serviceClient }) {
       const filters = {};
       if (categoryId) filters.category_id = categoryId;
       if (includeArchived !== undefined) filters.includeArchived = includeArchived === 'true';
-      const data = await getProducts(serviceClient, shopId, filters);
+      const role = req.catalogAccess?.role || 'staff';
+      const data = await getProducts(serviceClient, shopId, filters, role);
       return res.json({ success: true, data });
     }),
   );
@@ -76,7 +77,12 @@ export function createProductRouter({ authClient, serviceClient }) {
     validateBody(productSchema),
     authorizeCatalogPermission(serviceClient),
     asyncHandler(async (req, res) => {
-      const data = await createProduct(serviceClient, req.body);
+      const role = req.catalogAccess?.role || 'staff';
+      // Staff cannot supply purchase_cost
+      if (role !== 'owner' && Object.prototype.hasOwnProperty.call(req.body, 'purchase_cost')) {
+        throw new ApiError(403, 'purchase_cost_forbidden', 'Only owners may set purchase_cost');
+      }
+      const data = await createProduct(serviceClient, req.body, role);
       return res.status(201).json({ success: true, data });
     }),
   );
@@ -90,7 +96,12 @@ export function createProductRouter({ authClient, serviceClient }) {
     authorizeCatalogPermission(serviceClient),
     asyncHandler(async (req, res) => {
       const { shop_id: shopId, productId } = req.validatedParams;
-      const data = await updateProduct(serviceClient, shopId, productId, req.body);
+      const role = req.catalogAccess?.role || 'staff';
+      // Staff cannot supply purchase_cost in updates
+      if (role !== 'owner' && Object.prototype.hasOwnProperty.call(req.body, 'purchase_cost')) {
+        throw new ApiError(403, 'purchase_cost_forbidden', 'Only owners may set purchase_cost');
+      }
+      const data = await updateProduct(serviceClient, shopId, productId, req.body, role);
       return res.json({ success: true, data });
     }),
   );
@@ -103,7 +114,8 @@ export function createProductRouter({ authClient, serviceClient }) {
     authorizeCatalogPermission(serviceClient),
     asyncHandler(async (req, res) => {
       const { shop_id: shopId, productId } = req.validatedParams;
-      const data = await archiveProduct(serviceClient, shopId, productId);
+      const role = req.catalogAccess?.role || 'staff';
+      const data = await archiveProduct(serviceClient, shopId, productId, role);
       return res.json({ success: true, data });
     }),
   );

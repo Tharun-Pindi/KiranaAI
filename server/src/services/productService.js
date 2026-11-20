@@ -3,17 +3,36 @@
 
 import { ApiError } from '../errors/ApiError.js';
 
+// ---------------------------------------------------------------------------
+// Staff‑safe column list – all product fields except `purchase_cost`
+// ---------------------------------------------------------------------------
+const STAFF_SAFE_COLUMNS =
+  'id, shop_id, category_id, name, description, sku, barcode, unit, selling_price, min_stock_level, image_url, is_archived, archived_at, created_at, updated_at';
+
+/**
+ * Helper that returns the column selection string based on access role.
+ * Returns "*" for owners and the explicit safe list for staff.
+ */
+function getSelectColumns(role) {
+  return role === 'owner' ? '*' : STAFF_SAFE_COLUMNS;
+}
+
 /**
  * Retrieve products for a shop.
  * By default excludes archived products. Supports optional category filter and explicit inclusion of archived items.
  * @param {object} client Supabase client scoped to the request.
  * @param {string} shopId UUID of the shop.
  * @param {object} [filters] Optional filters: { category_id?: string, includeArchived?: boolean }
+ * @param {string} [accessRole='staff'] "owner" or "staff" – determines column visibility.
  * @returns {Promise<Array>} List of product records (may be empty).
  */
-export async function getProducts(client, shopId, filters = {}) {
+export async function getProducts(client, shopId, filters = {}, accessRole = 'staff') {
   try {
-    let query = client.from('products').select('*').eq('shop_id', shopId);
+    // Build base query with role‑aware column selection
+    let query = client
+      .from('products')
+      .select(getSelectColumns(accessRole))
+      .eq('shop_id', shopId);
 
     if (filters.category_id !== undefined) {
       query = query.eq('category_id', filters.category_id);
@@ -30,8 +49,9 @@ export async function getProducts(client, shopId, filters = {}) {
     }
     return data || [];
   } catch (err) {
+    // Prevent leaking internal error details
     if (err instanceof ApiError) throw err;
-    throw new ApiError(500, 'product_fetch_failed', err.message || 'Failed to fetch products');
+    throw new ApiError(500, 'product_fetch_failed', 'Failed to fetch products');
   }
 }
 
@@ -39,11 +59,16 @@ export async function getProducts(client, shopId, filters = {}) {
  * Create a new product.
  * @param {object} client Supabase client.
  * @param {object} productData Validated product data.
+ * @param {string} [accessRole='staff'] "owner" or "staff" – determines column visibility.
  * @returns {Promise<object>} The created product record.
  */
-export async function createProduct(client, productData) {
+export async function createProduct(client, productData, accessRole = 'staff') {
   try {
-    const { data, error } = await client.from('products').insert(productData).select().single();
+    const { data, error } = await client
+      .from('products')
+      .insert(productData)
+      .select(getSelectColumns(accessRole))
+      .single();
     if (error) {
       if (error.code === '23505') {
         throw new ApiError(409, 'conflict', 'Product already exists');
@@ -53,7 +78,7 @@ export async function createProduct(client, productData) {
     return data;
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    throw new ApiError(500, 'product_creation_failed', err.message || 'Failed to create product');
+    throw new ApiError(500, 'product_creation_failed', 'Failed to create product');
   }
 }
 
@@ -63,16 +88,17 @@ export async function createProduct(client, productData) {
  * @param {string} shopId UUID of the shop.
  * @param {string} productId UUID of the product to update.
  * @param {object} updates Validated update fields.
+ * @param {string} [accessRole='staff'] "owner" or "staff" – determines column visibility.
  * @returns {Promise<object>} The updated product record.
  */
-export async function updateProduct(client, shopId, productId, updates) {
+export async function updateProduct(client, shopId, productId, updates, accessRole = 'staff') {
   try {
     const { data, error } = await client
       .from('products')
       .update(updates)
       .eq('id', productId)
       .eq('shop_id', shopId)
-      .select()
+      .select(getSelectColumns(accessRole))
       .maybeSingle();
     if (error) {
       if (error.code === '23505') {
@@ -86,7 +112,7 @@ export async function updateProduct(client, shopId, productId, updates) {
     return data;
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    throw new ApiError(500, 'product_update_failed', err.message || 'Failed to update product');
+    throw new ApiError(500, 'product_update_failed', 'Failed to update product');
   }
 }
 
@@ -96,9 +122,10 @@ export async function updateProduct(client, shopId, productId, updates) {
  * @param {object} client Supabase client.
  * @param {string} shopId UUID of the shop.
  * @param {string} productId UUID of the product to archive.
+ * @param {string} [accessRole='staff'] "owner" or "staff" – determines column visibility.
  * @returns {Promise<object>} The updated product record.
  */
-export async function archiveProduct(client, shopId, productId) {
+export async function archiveProduct(client, shopId, productId, accessRole = 'staff') {
   try {
     const timestamp = new Date().toISOString();
     const { data, error } = await client
@@ -106,7 +133,8 @@ export async function archiveProduct(client, shopId, productId) {
       .update({ is_archived: true, archived_at: timestamp })
       .eq('id', productId)
       .eq('shop_id', shopId)
-      .single();
+      .select(getSelectColumns(accessRole))
+      .maybeSingle();
     if (error) {
       // If no row matched, Supabase may return data === null without error
       if (data === null) {
@@ -120,6 +148,6 @@ export async function archiveProduct(client, shopId, productId) {
     return data;
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    throw new ApiError(500, 'product_archive_failed', err.message || 'Failed to archive product');
+    throw new ApiError(500, 'product_archive_failed', 'Failed to archive product');
   }
 }

@@ -38,7 +38,7 @@ export const productSchema = z
       .max(40, { message: 'unit cannot exceed 40 characters' })
       .default('piece'),
     selling_price: priceSchema.default(0),
-    purchase_cost: priceSchema.default(0),
+    purchase_cost: priceSchema.optional(),
     min_stock_level: stockLevelSchema.default(0),
     image_url: z.string().url().nullable().optional(),
   })
