@@ -27,7 +27,7 @@ export async function getCategories(client, shopId, filters = {}) {
   } catch (err) {
     if (err instanceof ApiError) throw err;
     // Unexpected errors
-    throw new ApiError(500, 'category_fetch_failed', err.message || 'Failed to fetch categories');
+    throw new ApiError(500, 'category_fetch_failed', 'Failed to fetch categories');
   }
 }
 
@@ -49,7 +49,7 @@ export async function createCategory(client, categoryData) {
     return data;
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    throw new ApiError(500, 'category_creation_failed', err.message || 'Failed to create category');
+    throw new ApiError(500, 'category_creation_failed', 'Failed to create category');
   }
 }
 
@@ -88,6 +88,6 @@ export async function updateCategory(client, shopId, categoryId, updates) {
     return data;
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    throw new ApiError(500, 'category_update_failed', err.message || 'Failed to update category');
+    throw new ApiError(500, 'category_update_failed', 'Failed to update category');
   }
 }
