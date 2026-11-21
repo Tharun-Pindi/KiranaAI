@@ -54,14 +54,48 @@ describe("ProductsPage archive action", () => {
       hasPermission: vi.fn(() => true),
     });
     mockApiClient.get.mockImplementation(defaultGetHandler);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(window, "confirm");
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("archives a product and refreshes the product list", async () => {
+  it("clicking Archive opens the in-app confirmation modal with product details and no window.confirm", async () => {
+    render(<ProductsPage />);
+    expect(await screen.findByText("Rice")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive product" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Archive Product?" })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Rice");
+    expect(
+      screen.getByText(/Archiving removes it from the active product list/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archive Product" })).toBeInTheDocument();
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it("cancel closes the modal without calling the archive API", async () => {
+    render(<ProductsPage />);
+    expect(await screen.findByText("Rice")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive product" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(mockApiClient.patch).not.toHaveBeenCalled();
+    expect(screen.getByText("Rice")).toBeInTheDocument();
+  });
+
+  it("archives the correct product, shows success message, closes modal, and refreshes the list", async () => {
     let productFetchCount = 0;
     mockApiClient.get.mockImplementation((url) => {
       if (url.startsWith("/categories")) {
@@ -77,79 +111,89 @@ describe("ProductsPage archive action", () => {
       return Promise.resolve({ data: { data: [] } });
     });
     mockApiClient.patch.mockResolvedValueOnce({ data: { success: true } });
+
     render(<ProductsPage />);
     expect(await screen.findByText("Rice")).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Archive product" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive Product" }));
+
     await waitFor(() => {
       expect(mockApiClient.patch).toHaveBeenCalledWith(
         "/products/product-uuid/archive?shop_id=shop-uuid"
       );
     });
+
     await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("Product archived successfully");
       expect(screen.queryByText("Rice")).not.toBeInTheDocument();
       expect(screen.getByText("No products found")).toBeInTheDocument();
     });
-    expect(window.confirm).toHaveBeenCalledWith(
-      "Are you sure you want to archive this product?"
-    );
+    expect(window.confirm).not.toHaveBeenCalled();
   });
 
-  it("does not archive when the user cancels confirmation", async () => {
-    window.confirm.mockReturnValue(false);
+  it("disables both modal buttons while the archive request is in progress", async () => {
+    let resolvePatch;
+    const patchPromise = new Promise((resolve) => {
+      resolvePatch = resolve;
+    });
+    mockApiClient.patch.mockReturnValueOnce(patchPromise);
+
     render(<ProductsPage />);
     expect(await screen.findByText("Rice")).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Archive product" }));
-    expect(mockApiClient.patch).not.toHaveBeenCalled();
-    expect(mockApiClient.get).toHaveBeenCalledWith("/products?shop_id=shop-uuid", expect.any(Object));
-    expect(mockApiClient.get).toHaveBeenCalledWith("/categories?shop_id=shop-uuid", expect.any(Object));
-    expect(screen.getByText("Rice")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    const cancelBtn = screen.getByRole("button", { name: "Cancel" });
+    const confirmBtn = screen.getByRole("button", { name: "Archive Product" });
+
+    fireEvent.click(confirmBtn);
+
+    expect(confirmBtn).toBeDisabled();
+    expect(confirmBtn).toHaveTextContent("Archiving…");
+    expect(cancelBtn).toBeDisabled();
+
+    resolvePatch({ data: { success: true } });
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
-  it("displays an error when the archive API request fails", async () => {
+  it("keeps modal open and displays error when the archive API request fails", async () => {
     mockApiClient.patch.mockRejectedValueOnce({
       response: {
         data: { error: { message: "You do not have permission to archive this product" } },
       },
     });
-    render(<ProductsPage />);
-    expect(await screen.findByText("Rice")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Archive product" }));
-    await waitFor(() => {
-      expect(mockApiClient.patch).toHaveBeenCalled();
-      expect(
-        screen.getByText(
-          "You do not have permission to archive this product"
-        )
-      ).toBeInTheDocument();
-    });
-  });
 
-  it("shows a success message after archiving a product", async () => {
-    let productFetchCount = 0;
-    mockApiClient.get.mockImplementation((url) => {
-      if (url.startsWith("/categories")) {
-        return Promise.resolve({ data: { data: mockCategories } });
-      }
-      if (url.startsWith("/products")) {
-        productFetchCount += 1;
-        if (productFetchCount === 1) {
-          return Promise.resolve({ data: { data: [mockProduct] } });
-        }
-        return Promise.resolve({ data: { data: [] } });
-      }
-      return Promise.resolve({ data: { data: [] } });
-    });
-    mockApiClient.patch.mockResolvedValueOnce({ data: { success: true } });
     render(<ProductsPage />);
     expect(await screen.findByText("Rice")).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Archive product" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Archive Product" }));
+
     await waitFor(() => {
-      expect(mockApiClient.patch).toHaveBeenCalled();
-    });
-    await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(
-        "Product archived successfully"
+      expect(mockApiClient.patch).toHaveBeenCalledWith(
+        "/products/product-uuid/archive?shop_id=shop-uuid"
       );
+    });
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(
+      screen.getByText("You do not have permission to archive this product")
+    ).toBeInTheDocument();
+
+    // Verify modal is still functional and can be cancelled after error
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
   });
 });

@@ -34,7 +34,9 @@ export default function ProductsPage() {
   const [error, setError] = useState(null);
   const [editMode, setEditMode] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
-  const [archiveLoadingIds, setArchiveLoadingIds] = useState([]);
+  const [archiveModalProduct, setArchiveModalProduct] = useState(null);
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [archiveError, setArchiveError] = useState(null);
 
   const startEdit = (product) => {
     setEditMode(true);
@@ -163,6 +165,8 @@ export default function ProductsPage() {
         setSuccessMessage("Product added successfully");
       }
       setShowAddModal(false);
+      setArchiveModalProduct(null);
+      setArchiveError(null);
       // refresh list
       requestIdRef.current += 1;
       const controller = new AbortController();
@@ -192,6 +196,8 @@ export default function ProductsPage() {
       setLoading(false);
       setError(null);
       setShowAddModal(false);
+      setArchiveModalProduct(null);
+      setArchiveError(null);
       // Reset form state when shop changes or is cleared
       setFormData({
         name: "",
@@ -236,30 +242,43 @@ export default function ProductsPage() {
     };
   }, [currentShop?.id, fetchProducts, fetchCategories]);
 
-  const archiveProduct = async (productId) => {
+  const handleOpenArchiveModal = (product) => {
+    setArchiveError(null);
+    setArchiveModalProduct(product);
+  };
+
+  const handleCloseArchiveModal = () => {
+    if (archiveLoading) return;
+    setArchiveModalProduct(null);
+    setArchiveError(null);
+  };
+
+  const handleConfirmArchive = async () => {
     if (!currentShop?.id) {
-      setError("No active shop selected");
+      setArchiveError("No active shop selected");
       return;
     }
-    if (!productId) {
-      setError("Product ID is required");
+    if (!archiveModalProduct?.id) {
+      setArchiveError("Product ID is required");
       return;
     }
-    if (archiveLoadingIds.includes(productId)) return;
-    if (!window.confirm("Are you sure you want to archive this product?")) return;
-    setArchiveLoadingIds((prev) => (prev.includes(productId) ? prev : [...prev, productId]));
+    if (archiveLoading) return;
+
+    setArchiveLoading(true);
+    setArchiveError(null);
     try {
-      await apiClient.patch(`/products/${productId}/archive?shop_id=${currentShop.id}`);
+      await apiClient.patch(`/products/${archiveModalProduct.id}/archive?shop_id=${currentShop.id}`);
       setError("");
       setSuccessMessage("Product archived successfully");
+      setArchiveModalProduct(null);
       requestIdRef.current += 1;
       const controller = new AbortController();
       await fetchProducts(currentShop.id, controller.signal, requestIdRef.current);
     } catch (err) {
       const message = err?.response?.data?.error?.message || err?.message || "Failed to archive product";
-      setError(message);
+      setArchiveError(message);
     } finally {
-      setArchiveLoadingIds((prev) => prev.filter((id) => id !== productId));
+      setArchiveLoading(false);
     }
   };
 
@@ -461,6 +480,56 @@ export default function ProductsPage() {
         </div>
       )}
 
+      {/* Archive Product Confirmation Modal */}
+      {archiveModalProduct && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !archiveLoading) {
+              handleCloseArchiveModal();
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="archive-product-title"
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+          >
+            <h2 id="archive-product-title" className="text-xl font-semibold text-primary">
+              Archive Product?
+            </h2>
+            <p className="mt-3 text-gray-700">
+              Are you sure you want to archive <strong>{archiveModalProduct.name}</strong>?
+            </p>
+            <p className="mt-2 text-sm text-gray-500">
+              Archiving removes it from the active product list. Existing transactions and records will be preserved.
+            </p>
+            {archiveError && (
+              <p className="mt-3 text-sm text-red-600">{archiveError}</p>
+            )}
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={handleCloseArchiveModal}
+                disabled={archiveLoading}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmArchive}
+                disabled={archiveLoading}
+                className="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {archiveLoading ? "Archiving…" : "Archive Product"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="overflow-x-auto">
         {!loading && (!error || products.length > 0) && (
           filtered.length > 0 ? (
@@ -497,7 +566,7 @@ export default function ProductsPage() {
                           <button type="button" onClick={() => startEdit(product)} className="text-sm text-accent hover:underline" title="Edit product" aria-label="Edit product">
                             <Pencil className="w-4 h-4 inline" />
                           </button>
-                          <button type="button" onClick={() => archiveProduct(product.id)} disabled={archiveLoadingIds.includes(product.id)} className="text-sm text-red-600 hover:underline" title="Archive product" aria-label="Archive product">
+                          <button type="button" onClick={() => handleOpenArchiveModal(product)} className="text-sm text-red-600 hover:underline" title="Archive product" aria-label="Archive product">
                             <ArchiveIcon className="w-4 h-4 inline" />
                           </button>
                         </>
