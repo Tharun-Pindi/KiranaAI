@@ -1,11 +1,17 @@
-import React, { useState, useMemo } from 'react';
-import { X, AlertCircle, SlidersHorizontal, ArrowUpRight, ArrowDownRight } from 'lucide-react';
-import apiClient from '../../lib/api.js';
+import React, { useState, useMemo, useEffect } from 'react';
+import { X, AlertCircle, SlidersHorizontal, ArrowUpRight, ArrowDownRight, AlertTriangle } from 'lucide-react';
+import {
+  submitWithIdempotency,
+  retryPending,
+  readPending,
+  payloadsEqual,
+} from '../../lib/inventoryIdempotency.js';
 
 export default function StockAdjustmentModal({
   isOpen,
   onClose,
   shopId,
+  userId,
   products = [],
   onSuccess,
 }) {
@@ -26,6 +32,21 @@ export default function StockAdjustmentModal({
   const [apiError, setApiError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+
+  const [pendingOp, setPendingOp] = useState(null);
+  const [blockedByPending, setBlockedByPending] = useState(false);
+
+  const operationType = 'adjustment';
+
+  // On open, read any saved pending operation
+  useEffect(() => {
+    if (isOpen && userId && shopId) {
+      const saved = readPending(userId, shopId, operationType);
+      setPendingOp(saved);
+      setBlockedByPending(false);
+      setApiError(null);
+    }
+  }, [isOpen, userId, shopId]);
 
   // Find currently selected product
   const selectedProduct = useMemo(() => {
@@ -75,22 +96,21 @@ export default function StockAdjustmentModal({
     if (formErrors[name]) {
       setFormErrors((prev) => ({ ...prev, [name]: null }));
     }
-    if (apiError) {
-      setApiError(null);
-    }
+    if (apiError) setApiError(null);
     setIsConfirming(false);
+    setBlockedByPending(false);
   };
 
   const handleDirectionChange = (dir) => {
     setFormData((prev) => ({
       ...prev,
       direction: dir,
-      // For DECREASE, we can allocate FEFO or targeted batch, reset new batch fields
       target_type: 'EXISTING_BATCH',
     }));
     setFormErrors({});
     setApiError(null);
     setIsConfirming(false);
+    setBlockedByPending(false);
   };
 
   const validate = () => {
@@ -175,15 +195,14 @@ export default function StockAdjustmentModal({
   const handleInitialSubmit = (e) => {
     e.preventDefault();
     if (!validate()) return;
+    if (pendingOp && !pendingOp.malformed && !payloadsEqual(pendingOp.payload, buildPayload())) {
+      setBlockedByPending(true);
+      return;
+    }
     setIsConfirming(true);
   };
 
-  const handleConfirmedSubmit = async () => {
-    if (isSubmitting) return;
-
-    setIsSubmitting(true);
-    setApiError(null);
-
+  const buildPayload = () => {
     const qtyNumber = Number(formData.quantity);
     const quantityChange = formData.direction === 'INCREASE' ? qtyNumber : -qtyNumber;
 
@@ -207,41 +226,211 @@ export default function StockAdjustmentModal({
         payload.product_batch_id = formData.product_batch_id;
       }
     } else {
-      // DECREASE: deduction cost & batch metadata must be omitted. Targeted batch optional.
+      // DECREASE: targeted batch optional
       if (formData.product_batch_id) {
         payload.product_batch_id = formData.product_batch_id;
       }
     }
 
-    try {
-      const response = await apiClient.post('/inventory/movements', payload);
-      if (response.data?.success) {
-        if (onSuccess) {
-          onSuccess(response.data.data);
-        }
-        onClose();
-      } else {
-        setApiError('Failed to record stock adjustment');
-        setIsConfirming(false);
-      }
-    } catch (err) {
-      const status = err?.response?.status;
-      const errorData = err?.response?.data?.error;
-      const msg = errorData?.message || err?.message || 'Failed to record stock adjustment';
+    return payload;
+  };
 
-      if (status === 403) {
-        setApiError('You do not have permission to adjust stock (inventory.adjust required).');
-      } else if (status === 409) {
-        setApiError(msg || 'Insufficient inventory for this adjustment.');
-      } else if (status === 404) {
-        setApiError('Product or batch not found.');
-      } else {
-        setApiError(msg);
-      }
-      setIsConfirming(false);
-    } finally {
-      setIsSubmitting(false);
+  const handleConfirmedSubmit = async () => {
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+    setApiError(null);
+    setBlockedByPending(false);
+
+    const payload = buildPayload();
+
+    const result = await submitWithIdempotency({
+      userId,
+      shopId,
+      operationType,
+      payload,
+    });
+
+    setIsSubmitting(false);
+
+    if (result.status === 'success') {
+      setPendingOp(null);
+      if (onSuccess) onSuccess(result.data);
+      onClose();
+      return;
     }
+
+    if (result.status === 'blocked') {
+      setPendingOp(result.pending);
+      setBlockedByPending(true);
+      setIsConfirming(false);
+      return;
+    }
+
+    // Error
+    const err = result.error;
+    const status = err?.response?.status;
+    const errorData = err?.response?.data?.error;
+    const msg = errorData?.message || err?.message || 'Failed to record stock adjustment';
+
+    if (status === 403) {
+      setApiError('You do not have permission to adjust stock (inventory.adjust required).');
+    } else if (status === 409) {
+      setApiError(msg || 'Insufficient inventory for this adjustment.');
+    } else if (status === 404) {
+      setApiError('Product or batch not found.');
+    } else {
+      setApiError(msg);
+    }
+    setIsConfirming(false);
+
+    const saved = readPending(userId, shopId, operationType);
+    setPendingOp(saved);
+  };
+
+  /** Retry the exact saved pending payload (recovery UI action). */
+  const handleRetryPending = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setApiError(null);
+
+    const result = await retryPending({ userId, shopId, operationType });
+    setIsSubmitting(false);
+
+    if (result.status === 'success') {
+      setPendingOp(null);
+      setBlockedByPending(false);
+      if (onSuccess) onSuccess(result.data);
+      onClose();
+      return;
+    }
+
+    const err = result.error;
+    const status = err?.response?.status;
+    const errorData = err?.response?.data?.error;
+    const msg = errorData?.message || err?.message || 'Failed to record stock adjustment';
+
+    if (status === 403) {
+      setApiError('You do not have permission to adjust stock (inventory.adjust required).');
+    } else {
+      setApiError(msg);
+    }
+
+    const saved = readPending(userId, shopId, operationType);
+    setPendingOp(saved);
+  };
+
+  const renderPendingBanner = () => {
+    if (!pendingOp) return null;
+
+    if (pendingOp.malformed || pendingOp.inaccessible) {
+      return (
+        <div
+          className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 text-xs space-y-2"
+          role="alert"
+          data-testid="pending-op-banner"
+        >
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold mb-1">Storage Error / Corrupted Operation</p>
+              <p className="text-red-800">
+                A corrupted or inaccessible pending operation record was detected in browser storage.
+                To prevent accidental duplicate stock movements or data loss, new submissions are blocked.
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const p = pendingOp.payload;
+    const productName = products.find((pr) => pr.id === p?.product_id)?.name || p?.product_id;
+    const direction = (p?.quantity_change ?? 0) >= 0 ? 'Increase' : 'Decrease';
+
+    return (
+      <div
+        className="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs space-y-2"
+        role="alert"
+        data-testid="pending-op-banner"
+      >
+        <div className="flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold mb-1">Unresolved operation detected</p>
+            <p className="text-amber-800">
+              A previous stock adjustment may already have been processed. Retrying with the same
+              key is safe — the server will deduplicate it automatically.
+            </p>
+          </div>
+        </div>
+        <div className="bg-white rounded-lg border border-amber-200 p-3 space-y-1">
+          <div className="flex justify-between">
+            <span className="text-secondary font-medium">Product:</span>
+            <span className="font-semibold">{productName}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-secondary font-medium">Direction:</span>
+            <span className={`font-bold ${direction === 'Increase' ? 'text-accent' : 'text-red-600'}`}>
+              {direction}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-secondary font-medium">Quantity change:</span>
+            <span className="font-semibold">{p?.quantity_change}</span>
+          </div>
+          {p?.batch_reference && (
+            <div className="flex justify-between">
+              <span className="text-secondary font-medium">New Batch:</span>
+              <span className="font-semibold">{p.batch_reference}</span>
+            </div>
+          )}
+          {p?.product_batch_id && (
+            <div className="flex justify-between">
+              <span className="text-secondary font-medium">Batch ID:</span>
+              <span className="font-mono text-xs">{p.product_batch_id}</span>
+            </div>
+          )}
+          {p?.unit_cost !== null && p?.unit_cost !== undefined && (
+            <div className="flex justify-between">
+              <span className="text-secondary font-medium">Unit Cost:</span>
+              <span>₹{p.unit_cost}</span>
+            </div>
+          )}
+          {p?.expires_on && (
+            <div className="flex justify-between">
+              <span className="text-secondary font-medium">Expiry:</span>
+              <span>{p.expires_on}</span>
+            </div>
+          )}
+          <div className="flex justify-between">
+            <span className="text-secondary font-medium">Reason:</span>
+            <span className="italic">{p?.reason}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-secondary font-medium">Idempotency key:</span>
+            <span className="font-mono text-xs text-secondary">{pendingOp.key}</span>
+          </div>
+        </div>
+        {blockedByPending && (
+          <p className="text-amber-800 font-medium">
+            Your current form differs from the saved operation. Please retry the saved operation
+            first.
+          </p>
+        )}
+        <div className="flex gap-2 pt-1">
+          <button
+            type="button"
+            onClick={handleRetryPending}
+            disabled={isSubmitting}
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50"
+            data-testid="retry-pending-btn"
+          >
+            {isSubmitting ? 'Retrying...' : 'Retry saved operation'}
+          </button>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -276,6 +465,9 @@ export default function StockAdjustmentModal({
         {/* Confirmation State */}
         {isConfirming ? (
           <div className="p-6 space-y-4">
+            {/* Show pending banner even in confirmation state */}
+            {pendingOp && renderPendingBanner()}
+
             <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
               <h3 className="font-semibold text-sm mb-1">Confirm Stock Adjustment</h3>
               <p className="text-xs text-amber-800">
@@ -366,6 +558,9 @@ export default function StockAdjustmentModal({
         ) : (
           /* Main Input Form */
           <form onSubmit={handleInitialSubmit} className="p-6 space-y-4">
+            {/* Pending-op recovery banner */}
+            {pendingOp && renderPendingBanner()}
+
             {apiError && (
               <div
                 className="p-3.5 rounded-xl bg-danger border border-red-200 text-red-800 text-xs flex items-start gap-2.5"

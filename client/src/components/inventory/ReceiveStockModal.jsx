@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
-import { X, AlertCircle, PackagePlus } from 'lucide-react';
-import apiClient from '../../lib/api.js';
+import React, { useState, useEffect } from 'react';
+import { X, AlertCircle, PackagePlus, AlertTriangle } from 'lucide-react';
+import {
+  submitWithIdempotency,
+  retryPending,
+  readPending,
+  clearPending,
+  payloadsEqual,
+} from '../../lib/inventoryIdempotency.js';
 
 export default function ReceiveStockModal({
   isOpen,
   onClose,
   shopId,
+  userId,
   products = [],
   onSuccess,
 }) {
@@ -23,29 +30,45 @@ export default function ReceiveStockModal({
   const [apiError, setApiError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Pending-operation state: set when storage has an unresolved record
+  const [pendingOp, setPendingOp] = useState(null);
+  // blockedByPending: true when user tried to submit a *different* payload
+  // while an unresolved operation exists
+  const [blockedByPending, setBlockedByPending] = useState(false);
+
+  const operationType = 'receive';
+
+  // On open, read any saved pending operation from storage
+  useEffect(() => {
+    if (isOpen && userId && shopId) {
+      const saved = readPending(userId, shopId, operationType);
+      setPendingOp(saved);
+      setBlockedByPending(false);
+      setApiError(null);
+    }
+  }, [isOpen, userId, shopId]);
+
   if (!isOpen) return null;
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    // Clear specific error on change
     if (formErrors[name]) {
       setFormErrors((prev) => ({ ...prev, [name]: null }));
     }
-    if (apiError) {
-      setApiError(null);
-    }
+    if (apiError) setApiError(null);
+    // If user edits the form, clear the "blocked" indicator so they can see
+    // the error clearly — but do NOT clear the saved pendingOp record.
+    setBlockedByPending(false);
   };
 
   const validate = () => {
     const errors = {};
 
-    // Product
     if (!formData.product_id) {
       errors.product_id = 'Please select a product';
     }
 
-    // Quantity: positive number, max 3 decimals
     const qtyNum = Number(formData.quantity);
     if (!formData.quantity || isNaN(qtyNum) || qtyNum <= 0) {
       errors.quantity = 'Quantity must be a positive number';
@@ -56,7 +79,6 @@ export default function ReceiveStockModal({
       }
     }
 
-    // Batch Reference: trimmed, 1-120 chars
     const trimmedBatch = formData.batch_reference.trim();
     if (!trimmedBatch) {
       errors.batch_reference = 'Batch reference is required';
@@ -66,7 +88,6 @@ export default function ReceiveStockModal({
       errors.batch_reference = 'Batch reference cannot have leading or trailing whitespace';
     }
 
-    // Unit purchase cost (optional, but if provided must be non-negative, max 2 decimals)
     if (formData.unit_cost !== '' && formData.unit_cost !== null) {
       const costNum = Number(formData.unit_cost);
       if (isNaN(costNum) || costNum < 0) {
@@ -79,7 +100,6 @@ export default function ReceiveStockModal({
       }
     }
 
-    // Dates validation
     if (formData.manufactured_on && !/^\d{4}-\d{2}-\d{2}$/.test(formData.manufactured_on)) {
       errors.manufactured_on = 'Manufacturing date must be YYYY-MM-DD';
     }
@@ -94,7 +114,6 @@ export default function ReceiveStockModal({
       errors.expires_on = 'Expiry date cannot precede manufacturing date';
     }
 
-    // Reason validation
     if (formData.reason && formData.reason.length > 2000) {
       errors.reason = 'Reason cannot exceed 2000 characters';
     }
@@ -103,59 +122,218 @@ export default function ReceiveStockModal({
     return Object.keys(errors).length === 0;
   };
 
+  const buildPayload = () => ({
+    shop_id: shopId,
+    product_id: formData.product_id,
+    movement_type: 'stock_received',
+    quantity_change: Number(formData.quantity),
+    batch_reference: formData.batch_reference.trim(),
+    unit_cost:
+      formData.unit_cost !== '' && formData.unit_cost !== null
+        ? Number(formData.unit_cost)
+        : null,
+    manufactured_on: formData.manufactured_on || null,
+    expires_on: formData.expires_on || null,
+    reason: formData.reason.trim() || null,
+  });
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
 
-    if (!validate()) {
+    if (!validate()) return;
+
+    const payload = buildPayload();
+
+    if (pendingOp && !pendingOp.malformed && !payloadsEqual(pendingOp.payload, payload)) {
+      setBlockedByPending(true);
       return;
     }
 
     setIsSubmitting(true);
     setApiError(null);
+    setBlockedByPending(false);
 
-    const payload = {
-      shop_id: shopId,
-      product_id: formData.product_id,
-      movement_type: 'stock_received',
-      quantity_change: Number(formData.quantity),
-      batch_reference: formData.batch_reference.trim(),
-      unit_cost:
-        formData.unit_cost !== '' && formData.unit_cost !== null
-          ? Number(formData.unit_cost)
-          : null,
-      manufactured_on: formData.manufactured_on || null,
-      expires_on: formData.expires_on || null,
-      reason: formData.reason.trim() || null,
-    };
+    const result = await submitWithIdempotency({
+      userId,
+      shopId,
+      operationType,
+      payload,
+    });
 
-    try {
-      const response = await apiClient.post('/inventory/movements', payload);
-      if (response.data?.success) {
-        if (onSuccess) {
-          onSuccess(response.data.data);
-        }
-        onClose();
-      } else {
-        setApiError('Failed to record stock receipt');
-      }
-    } catch (err) {
-      const status = err?.response?.status;
-      const errorData = err?.response?.data?.error;
-      const msg = errorData?.message || err?.message || 'Failed to record stock receipt';
+    setIsSubmitting(false);
 
-      if (status === 403) {
-        setApiError('You are not authorized to receive stock for this shop.');
-      } else if (status === 400) {
-        setApiError(msg || 'Invalid stock movement details.');
-      } else if (status === 409) {
-        setApiError(msg || 'A conflict occurred while recording this batch.');
-      } else {
-        setApiError(msg);
-      }
-    } finally {
-      setIsSubmitting(false);
+    if (result.status === 'success') {
+      setPendingOp(null);
+      if (onSuccess) onSuccess(result.data);
+      onClose();
+      return;
     }
+
+    if (result.status === 'blocked') {
+      setPendingOp(result.pending);
+      setBlockedByPending(true);
+      return;
+    }
+
+    // Error path
+    const err = result.error;
+    const status = err?.response?.status;
+    const errorData = err?.response?.data?.error;
+    const msg = errorData?.message || err?.message || 'Failed to record stock receipt';
+
+    if (status === 403) {
+      setApiError('You are not authorized to receive stock for this shop.');
+    } else if (status === 400) {
+      setApiError(msg || 'Invalid stock movement details.');
+    } else if (status === 409) {
+      setApiError(msg || 'A conflict occurred while recording this batch.');
+    } else {
+      setApiError(msg);
+    }
+
+    // Refresh pendingOp from storage in case it was just written
+    const saved = readPending(userId, shopId, operationType);
+    setPendingOp(saved);
+  };
+
+  /** Retry the exact saved pending payload (recovery UI action). */
+  const handleRetryPending = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setApiError(null);
+
+    const result = await retryPending({ userId, shopId, operationType });
+    setIsSubmitting(false);
+
+    if (result.status === 'success') {
+      setPendingOp(null);
+      setBlockedByPending(false);
+      if (onSuccess) onSuccess(result.data);
+      onClose();
+      return;
+    }
+
+    const err = result.error;
+    const status = err?.response?.status;
+    const errorData = err?.response?.data?.error;
+    const msg = errorData?.message || err?.message || 'Failed to record stock receipt';
+
+    if (status === 403) {
+      setApiError('You are not authorized to receive stock for this shop.');
+    } else {
+      setApiError(msg);
+    }
+
+    const saved = readPending(userId, shopId, operationType);
+    setPendingOp(saved);
+  };
+
+  // Render the recovery banner when a different pending op is blocking submission
+  const renderPendingBanner = () => {
+    if (!pendingOp) return null;
+
+    if (pendingOp.malformed || pendingOp.inaccessible) {
+      return (
+        <div
+          className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 text-xs space-y-2"
+          role="alert"
+          data-testid="pending-op-banner"
+        >
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold mb-1">Storage Error / Corrupted Operation</p>
+              <p className="text-red-800">
+                A corrupted or inaccessible pending operation record was detected in browser storage.
+                To prevent accidental duplicate stock movements or data loss, new submissions are blocked.
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const p = pendingOp.payload;
+    const productName = products.find((pr) => pr.id === p?.product_id)?.name || p?.product_id;
+
+    return (
+      <div
+        className="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs space-y-2"
+        role="alert"
+        data-testid="pending-op-banner"
+      >
+        <div className="flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold mb-1">Unresolved operation detected</p>
+            <p className="text-amber-800">
+              A previous stock receipt may already have been processed by the server. Retrying
+              with the same key is safe — the server will deduplicate it automatically.
+            </p>
+          </div>
+        </div>
+        <div className="bg-white rounded-lg border border-amber-200 p-3 space-y-1">
+          <div className="flex justify-between">
+            <span className="text-secondary font-medium">Product:</span>
+            <span className="font-semibold">{productName}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-secondary font-medium">Quantity:</span>
+            <span className="font-semibold">{p?.quantity_change}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-secondary font-medium">Batch:</span>
+            <span className="font-semibold">{p?.batch_reference}</span>
+          </div>
+          {p?.unit_cost !== null && p?.unit_cost !== undefined && (
+            <div className="flex justify-between">
+              <span className="text-secondary font-medium">Unit Cost:</span>
+              <span className="font-semibold">₹{p.unit_cost}</span>
+            </div>
+          )}
+          {p?.manufactured_on && (
+            <div className="flex justify-between">
+              <span className="text-secondary font-medium">Mfg Date:</span>
+              <span>{p.manufactured_on}</span>
+            </div>
+          )}
+          {p?.expires_on && (
+            <div className="flex justify-between">
+              <span className="text-secondary font-medium">Expiry Date:</span>
+              <span>{p.expires_on}</span>
+            </div>
+          )}
+          {p?.reason && (
+            <div className="flex justify-between">
+              <span className="text-secondary font-medium">Reason:</span>
+              <span className="italic">{p.reason}</span>
+            </div>
+          )}
+          <div className="flex justify-between">
+            <span className="text-secondary font-medium">Idempotency key:</span>
+            <span className="font-mono text-xs text-secondary">{pendingOp.key}</span>
+          </div>
+        </div>
+        {blockedByPending && (
+          <p className="text-amber-800 font-medium">
+            Your current form differs from the saved operation. Please retry the saved operation
+            first, or contact support if the original was already applied.
+          </p>
+        )}
+        <div className="flex gap-2 pt-1">
+          <button
+            type="button"
+            onClick={handleRetryPending}
+            disabled={isSubmitting}
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50"
+            data-testid="retry-pending-btn"
+          >
+            {isSubmitting ? 'Retrying...' : 'Retry saved operation'}
+          </button>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -189,6 +367,9 @@ export default function ReceiveStockModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {/* Pending-op recovery banner (shown when an unresolved op exists) */}
+          {pendingOp && renderPendingBanner()}
+
           {apiError && (
             <div
               className="p-3.5 rounded-xl bg-danger border border-red-200 text-red-800 text-xs flex items-start gap-2.5"

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import { useAuth } from '../context/AuthContext.jsx';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -20,6 +21,7 @@ import DamagedStockModal from '../components/inventory/DamagedStockModal.jsx';
 import StockMovementHistory from '../components/inventory/StockMovementHistory.jsx';
 
 export default function InventoryPage() {
+  const { user } = useAuth();
   const { currentShop, hasPermission } = useShop();
   const [products, setProducts] = useState([]);
   const [batches, setBatches] = useState([]);
@@ -445,6 +447,7 @@ export default function InventoryPage() {
           isOpen={isReceiveModalOpen}
           onClose={() => setIsReceiveModalOpen(false)}
           shopId={currentShop?.id}
+          userId={user?.id}
           products={products}
           onSuccess={() => {
             setSuccessFeedback('Stock received successfully. Inventory has been updated.');
@@ -457,6 +460,7 @@ export default function InventoryPage() {
           isOpen={isAdjustModalOpen}
           onClose={() => setIsAdjustModalOpen(false)}
           shopId={currentShop?.id}
+          userId={user?.id}
           products={enrichedProducts}
           onSuccess={() => {
             setSuccessFeedback('Stock adjusted successfully. Inventory has been updated.');
@@ -469,6 +473,7 @@ export default function InventoryPage() {
           isOpen={isDamagedModalOpen}
           onClose={() => setIsDamagedModalOpen(false)}
           shopId={currentShop?.id}
+          userId={user?.id}
           products={enrichedProducts}
           onSuccess={() => {
             setSuccessFeedback('Damaged stock recorded successfully. Inventory has been updated.');

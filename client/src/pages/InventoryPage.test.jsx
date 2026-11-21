@@ -4,11 +4,24 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import InventoryPage from './InventoryPage.jsx';
 import { ShopContext } from '../context/ShopContext.jsx';
+import { AuthContext } from '../context/AuthContext.jsx';
 import apiClient from '../lib/api.js';
 import { supabase } from '../lib/supabase.js';
 
 describe('InventoryPage and Stock Components', () => {
   const shopId = '11111111-1111-1111-1111-111111111111';
+  const userId = 'user-test-001';
+
+  const mockAuthContext = {
+    user: { id: userId, email: 'test@example.com' },
+    session: {},
+    loading: false,
+    error: null,
+    signIn: vi.fn(),
+    signOut: vi.fn(),
+    signUp: vi.fn(),
+    isConfigured: true,
+  };
 
   const mockShopContext = {
     currentShop: { id: shopId, name: 'Ganesh Kirana Store', owner_id: 'owner-1' },
@@ -226,9 +239,11 @@ describe('InventoryPage and Stock Components', () => {
   function renderPage(customContext = mockShopContext) {
     return render(
       <BrowserRouter>
-        <ShopContext.Provider value={customContext}>
-          <InventoryPage />
-        </ShopContext.Provider>
+        <AuthContext.Provider value={mockAuthContext}>
+          <ShopContext.Provider value={customContext}>
+            <InventoryPage />
+          </ShopContext.Provider>
+        </AuthContext.Provider>
       </BrowserRouter>
     );
   }
@@ -440,9 +455,11 @@ describe('InventoryPage and Stock Components', () => {
     let currentShopState = { id: shop1Id, name: 'Shop 1' };
     const { rerender } = render(
       <BrowserRouter>
-        <ShopContext.Provider value={{ currentShop: currentShopState, hasPermission: () => true }}>
-          <InventoryPage />
-        </ShopContext.Provider>
+        <AuthContext.Provider value={mockAuthContext}>
+          <ShopContext.Provider value={{ currentShop: currentShopState, hasPermission: () => true }}>
+            <InventoryPage />
+          </ShopContext.Provider>
+        </AuthContext.Provider>
       </BrowserRouter>
     );
 
@@ -450,9 +467,11 @@ describe('InventoryPage and Stock Components', () => {
     currentShopState = { id: shop2Id, name: 'Shop 2' };
     rerender(
       <BrowserRouter>
-        <ShopContext.Provider value={{ currentShop: currentShopState, hasPermission: () => true }}>
-          <InventoryPage />
-        </ShopContext.Provider>
+        <AuthContext.Provider value={mockAuthContext}>
+          <ShopContext.Provider value={{ currentShop: currentShopState, hasPermission: () => true }}>
+            <InventoryPage />
+          </ShopContext.Provider>
+        </AuthContext.Provider>
       </BrowserRouter>
     );
 
@@ -584,17 +603,21 @@ describe('InventoryPage and Stock Components', () => {
       fireEvent.click(screen.getByTestId('submit-receive-stock'));
 
       await waitFor(() => {
-        expect(postSpy).toHaveBeenCalledWith('/inventory/movements', {
-          shop_id: shopId,
-          product_id: 'prod-1',
-          movement_type: 'stock_received',
-          quantity_change: 25,
-          batch_reference: 'BATCH-NEW-2026',
-          unit_cost: 190.5,
-          manufactured_on: '2026-01-01',
-          expires_on: '2026-12-31',
-          reason: 'Fresh stock shipment',
-        });
+        expect(postSpy).toHaveBeenCalledWith(
+          '/inventory/movements',
+          {
+            shop_id: shopId,
+            product_id: 'prod-1',
+            movement_type: 'stock_received',
+            quantity_change: 25,
+            batch_reference: 'BATCH-NEW-2026',
+            unit_cost: 190.5,
+            manufactured_on: '2026-01-01',
+            expires_on: '2026-12-31',
+            reason: 'Fresh stock shipment',
+          },
+          expect.objectContaining({ headers: expect.objectContaining({ 'Idempotency-Key': expect.stringMatching(/^[0-9a-f-]{36}$/) }) })
+        );
       });
 
       // Dialog should close and success alert should appear
@@ -753,14 +776,18 @@ describe('InventoryPage and Stock Components', () => {
       fireEvent.click(screen.getByTestId('confirm-adjust-stock-btn'));
 
       await waitFor(() => {
-        expect(postSpy).toHaveBeenCalledWith('/inventory/movements', {
-          shop_id: shopId,
-          product_id: 'prod-1',
-          movement_type: 'manual_adjustment',
-          quantity_change: 5,
-          product_batch_id: 'b-1',
-          reason: 'Found extra pack during audit',
-        });
+        expect(postSpy).toHaveBeenCalledWith(
+          '/inventory/movements',
+          {
+            shop_id: shopId,
+            product_id: 'prod-1',
+            movement_type: 'manual_adjustment',
+            quantity_change: 5,
+            product_batch_id: 'b-1',
+            reason: 'Found extra pack during audit',
+          },
+          expect.objectContaining({ headers: expect.objectContaining({ 'Idempotency-Key': expect.stringMatching(/^[0-9a-f-]{36}$/) }) })
+        );
       });
 
       await waitFor(() => {
@@ -797,14 +824,18 @@ describe('InventoryPage and Stock Components', () => {
       fireEvent.click(screen.getByTestId('confirm-adjust-stock-btn'));
 
       await waitFor(() => {
-        expect(postSpy).toHaveBeenCalledWith('/inventory/movements', {
-          shop_id: shopId,
-          product_id: 'prod-1',
-          movement_type: 'manual_adjustment',
-          quantity_change: -3,
-          product_batch_id: 'b-1',
-          reason: 'Inventory discrepancy reconciliation',
-        });
+        expect(postSpy).toHaveBeenCalledWith(
+          '/inventory/movements',
+          {
+            shop_id: shopId,
+            product_id: 'prod-1',
+            movement_type: 'manual_adjustment',
+            quantity_change: -3,
+            product_batch_id: 'b-1',
+            reason: 'Inventory discrepancy reconciliation',
+          },
+          expect.objectContaining({ headers: expect.objectContaining({ 'Idempotency-Key': expect.stringMatching(/^[0-9a-f-]{36}$/) }) })
+        );
       });
     });
   });
@@ -886,13 +917,17 @@ describe('InventoryPage and Stock Components', () => {
       fireEvent.click(screen.getByTestId('confirm-damaged-stock-btn'));
 
       await waitFor(() => {
-        expect(postSpy).toHaveBeenCalledWith('/inventory/movements', {
-          shop_id: shopId,
-          product_id: 'prod-1',
-          movement_type: 'damaged_stock',
-          quantity_change: -4,
-          reason: 'Rodent damage to outer bag',
-        });
+        expect(postSpy).toHaveBeenCalledWith(
+          '/inventory/movements',
+          {
+            shop_id: shopId,
+            product_id: 'prod-1',
+            movement_type: 'damaged_stock',
+            quantity_change: -4,
+            reason: 'Rodent damage to outer bag',
+          },
+          expect.objectContaining({ headers: expect.objectContaining({ 'Idempotency-Key': expect.stringMatching(/^[0-9a-f-]{36}$/) }) })
+        );
       });
 
       await waitFor(() => {
