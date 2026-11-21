@@ -190,42 +190,48 @@ export { _inFlight };
 
 /**
  * Executes `action` inside a scoped lock.
- * Requires the Web Locks API (`navigator.locks`) to guarantee cross-tab concurrency protection.
- * If `navigator.locks` is unavailable, fails closed with a clear, user-safe error.
+ * Uses the Web Locks API (`navigator.locks`) when available for cross-tab concurrency protection.
+ * If `navigator.locks` is unavailable, falls back to a per-tab in-memory mutex (_inFlight).
+ * In all cases, the entire asynchronous operation executes inside the lock callback so the lock
+ * remains held until completion, cleanup occurs reliably in finally, and errors propagate.
  */
 async function withScopeLock(userId, shopId, operationType, action) {
-  if (
-    typeof navigator === 'undefined' ||
-    !navigator.locks ||
-    typeof navigator.locks.request !== 'function'
-  ) {
-    return {
-      status: 'error',
-      error: new Error(
-        'Web Locks API is required for inventory movements to ensure safety across tabs. Please upgrade or use a supported browser.'
-      ),
-    };
+  const hasWebLocks =
+    typeof navigator !== 'undefined' &&
+    Boolean(navigator.locks) &&
+    typeof navigator.locks.request === 'function';
+
+  if (hasWebLocks) {
+    const name = `kirana_lock::${lockKey(userId, shopId, operationType)}`;
+
+    return await navigator.locks.request(name, { ifAvailable: true }, async (lock) => {
+      if (!lock) {
+        return {
+          status: 'error',
+          error: new Error('Submission already in progress in another tab'),
+        };
+      }
+      // Also acquire in-memory lock for same-tab redundancy
+      if (!acquireLock(userId, shopId, operationType)) {
+        return { status: 'error', error: new Error('Submission already in progress') };
+      }
+      try {
+        return await action();
+      } finally {
+        releaseLock(userId, shopId, operationType);
+      }
+    });
   }
 
-  const name = `kirana_lock::${lockKey(userId, shopId, operationType)}`;
-
-  return await navigator.locks.request(name, { ifAvailable: true }, async (lock) => {
-    if (!lock) {
-      return {
-        status: 'error',
-        error: new Error('Submission already in progress in another tab'),
-      };
-    }
-    // Also acquire in-memory lock for same-tab redundancy
-    if (!acquireLock(userId, shopId, operationType)) {
-      return { status: 'error', error: new Error('Submission already in progress') };
-    }
-    try {
-      return await action();
-    } finally {
-      releaseLock(userId, shopId, operationType);
-    }
-  });
+  // Fallback: per-tab mutex when Web Locks API is unavailable
+  if (!acquireLock(userId, shopId, operationType)) {
+    return { status: 'error', error: new Error('Submission already in progress') };
+  }
+  try {
+    return await action();
+  } finally {
+    releaseLock(userId, shopId, operationType);
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -466,12 +466,24 @@ describe('inventoryIdempotency shared helper', () => {
     });
   });
 
-  describe('cross-tab Web Locks and exact-record clearing', () => {
-    it('fails closed when navigator.locks is unavailable: submitWithIdempotency does not call API', async () => {
+  describe('cross-tab Web Locks, fallback, contention, and cleanup', () => {
+    it('executes the async operation inside navigator.locks.request callback keeping lock held', async () => {
+      let lockHeldDuringAction = false;
       const originalLocks = navigator.locks;
       try {
-        navigator.locks = undefined;
-        const postSpy = vi.spyOn(apiClient, 'post');
+        navigator.locks = {
+          request: vi.fn().mockImplementation(async (name, options, callback) => {
+            const fakeLock = { name };
+            const result = await callback(fakeLock);
+            return result;
+          }),
+        };
+
+        const postSpy = vi.spyOn(apiClient, 'post').mockImplementation(async () => {
+          // Verify in-memory lock is held while action runs
+          lockHeldDuringAction = _inFlight.has(`${userId}::${shopId}::${operationType}`);
+          return { data: { success: true, data: { id: 'mov-1' } } };
+        });
 
         const res = await submitWithIdempotency({
           userId,
@@ -480,46 +492,22 @@ describe('inventoryIdempotency shared helper', () => {
           payload: samplePayload,
         });
 
-        expect(res.status).toBe('error');
-        expect(res.error.message).toContain('Web Locks API is required');
-        expect(postSpy).not.toHaveBeenCalled();
+        expect(res.status).toBe('success');
+        expect(lockHeldDuringAction).toBe(true);
+        expect(postSpy).toHaveBeenCalledTimes(1);
+        // Cleaned up after completion
+        expect(_inFlight.has(`${userId}::${shopId}::${operationType}`)).toBe(false);
       } finally {
         navigator.locks = originalLocks;
       }
     });
 
-    it('fails closed when navigator.locks is unavailable: retryPending does not call API', async () => {
-      const originalLocks = navigator.locks;
-      try {
-        const savedKey = generateIdempotencyKey();
-        writePending(userId, shopId, operationType, savedKey, samplePayload);
-
-        navigator.locks = undefined;
-        const postSpy = vi.spyOn(apiClient, 'post');
-
-        const res = await retryPending({
-          userId,
-          shopId,
-          operationType,
-        });
-
-        expect(res.status).toBe('error');
-        expect(res.error.message).toContain('Web Locks API is required');
-        expect(postSpy).not.toHaveBeenCalled();
-        // The pending record is safely preserved
-        expect(readPending(userId, shopId, operationType)).not.toBeNull();
-      } finally {
-        navigator.locks = originalLocks;
-      }
-    });
-
-    it('uses navigator.locks when available and blocks concurrent cross-tab submission', async () => {
-      // Mock navigator.locks
+    it('blocks concurrent cross-tab submission when navigator.locks returns null (lock contention)', async () => {
       const originalLocks = navigator.locks;
       try {
         navigator.locks = {
           request: vi.fn().mockImplementation(async (name, options, callback) => {
-            // Simulate lock is already held in another tab (lock === null with ifAvailable: true)
+            // Another tab holds lock -> callback receives null with ifAvailable: true
             return callback(null);
           }),
         };
@@ -535,6 +523,132 @@ describe('inventoryIdempotency shared helper', () => {
         expect(res.status).toBe('error');
         expect(res.error.message).toContain('another tab');
         expect(postSpy).not.toHaveBeenCalled();
+        expect(_inFlight.has(`${userId}::${shopId}::${operationType}`)).toBe(false);
+      } finally {
+        navigator.locks = originalLocks;
+      }
+    });
+
+    it('propagates errors thrown inside Web Locks callback and ensures lock cleanup in finally', async () => {
+      const originalLocks = navigator.locks;
+      try {
+        navigator.locks = {
+          request: vi.fn().mockImplementation(async (name, options, callback) => {
+            return await callback({ name });
+          }),
+        };
+
+        vi.spyOn(apiClient, 'post').mockRejectedValueOnce(new Error('Network drop'));
+
+        const res = await submitWithIdempotency({
+          userId,
+          shopId,
+          operationType,
+          payload: samplePayload,
+        });
+
+        expect(res.status).toBe('error');
+        expect(res.error.message).toBe('Network drop');
+        expect(_inFlight.has(`${userId}::${shopId}::${operationType}`)).toBe(false);
+      } finally {
+        navigator.locks = originalLocks;
+      }
+    });
+
+    it('falls back to per-tab mutex when navigator.locks is unavailable: allows submission', async () => {
+      const originalLocks = navigator.locks;
+      try {
+        navigator.locks = undefined;
+        let lockHeldDuringPost = false;
+
+        const postSpy = vi.spyOn(apiClient, 'post').mockImplementation(async () => {
+          lockHeldDuringPost = _inFlight.has(`${userId}::${shopId}::${operationType}`);
+          return { data: { success: true, data: { id: 'mov-fb-1' } } };
+        });
+
+        const res = await submitWithIdempotency({
+          userId,
+          shopId,
+          operationType,
+          payload: samplePayload,
+        });
+
+        expect(res.status).toBe('success');
+        expect(lockHeldDuringPost).toBe(true);
+        expect(postSpy).toHaveBeenCalledTimes(1);
+        expect(_inFlight.has(`${userId}::${shopId}::${operationType}`)).toBe(false);
+      } finally {
+        navigator.locks = originalLocks;
+      }
+    });
+
+    it('falls back to per-tab mutex when navigator.locks is unavailable: blocks contention in same tab', async () => {
+      const originalLocks = navigator.locks;
+      try {
+        navigator.locks = undefined;
+
+        // Manually acquire lock as if an operation is currently in flight
+        _inFlight.set(`${userId}::${shopId}::${operationType}`, true);
+
+        const postSpy = vi.spyOn(apiClient, 'post');
+        const res = await submitWithIdempotency({
+          userId,
+          shopId,
+          operationType,
+          payload: samplePayload,
+        });
+
+        expect(res.status).toBe('error');
+        expect(res.error.message).toContain('Submission already in progress');
+        expect(postSpy).not.toHaveBeenCalled();
+      } finally {
+        _inFlight.clear();
+        navigator.locks = originalLocks;
+      }
+    });
+
+    it('falls back to per-tab mutex for retryPending when navigator.locks is unavailable', async () => {
+      const originalLocks = navigator.locks;
+      try {
+        navigator.locks = undefined;
+        const savedKey = generateIdempotencyKey();
+        writePending(userId, shopId, operationType, savedKey, samplePayload);
+
+        const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+          data: { success: true, data: { id: 'retry-fb-1' } },
+        });
+
+        const res = await retryPending({
+          userId,
+          shopId,
+          operationType,
+        });
+
+        expect(res.status).toBe('success');
+        expect(postSpy).toHaveBeenCalledTimes(1);
+        expect(readPending(userId, shopId, operationType)).toBeNull();
+        expect(_inFlight.has(`${userId}::${shopId}::${operationType}`)).toBe(false);
+      } finally {
+        navigator.locks = originalLocks;
+      }
+    });
+
+    it('propagates errors and cleans up fallback mutex when action throws in fallback mode', async () => {
+      const originalLocks = navigator.locks;
+      try {
+        navigator.locks = undefined;
+        vi.spyOn(apiClient, 'post').mockRejectedValueOnce(new Error('Server timeout in fallback'));
+
+        const res = await submitWithIdempotency({
+          userId,
+          shopId,
+          operationType,
+          payload: samplePayload,
+        });
+
+        expect(res.status).toBe('error');
+        expect(res.error.message).toBe('Server timeout in fallback');
+        expect(_inFlight.has(`${userId}::${shopId}::${operationType}`)).toBe(false);
       } finally {
         navigator.locks = originalLocks;
       }
