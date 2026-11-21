@@ -5,11 +5,15 @@ import { useShop } from "../context/ShopContext.jsx";
 
 export default function ProductsPage() {
   const requestIdRef = useRef(0);
+  const categoryRequestIdRef = useRef(0);
   const { currentShop, currentMembership, hasPermission } = useShop();
   const isOwner = currentMembership?.role === "owner";
   const canManage = isOwner || hasPermission("products", "manage");
 
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+  const [categoriesError, setCategoriesError] = useState(null);
   const [search, setSearch] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
   const [formData, setFormData] = useState({
@@ -96,6 +100,24 @@ export default function ProductsPage() {
     }
   }, []);
 
+  const fetchCategories = useCallback(async (shopId, abortSignal, requestId) => {
+    if (requestId === categoryRequestIdRef.current) {
+      setCategoriesLoading(true);
+      setCategoriesError(null);
+    }
+    try {
+      const response = await apiClient.get(`/categories?shop_id=${shopId}`, { signal: abortSignal });
+      const data = response.data?.data || [];
+      if (requestId === categoryRequestIdRef.current) setCategories(data);
+    } catch (err) {
+      if (err.name === "CanceledError" || err.code === "ERR_CANCELED") return;
+      const msg = err?.response?.data?.error?.message || err?.message || "Failed to load categories";
+      if (requestId === categoryRequestIdRef.current) setCategoriesError(msg);
+    } finally {
+      if (requestId === categoryRequestIdRef.current) setCategoriesLoading(false);
+    }
+  }, []);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!currentShop?.id) {
@@ -159,9 +181,14 @@ export default function ProductsPage() {
 
   useEffect(() => {
     requestIdRef.current += 1;
+    categoryRequestIdRef.current += 1;
     const currentRequestId = requestIdRef.current;
+    const currentCategoryRequestId = categoryRequestIdRef.current;
     if (!currentShop?.id) {
       setProducts([]);
+      setCategories([]);
+      setCategoriesLoading(false);
+      setCategoriesError(null);
       setLoading(false);
       setError(null);
       setShowAddModal(false);
@@ -182,6 +209,9 @@ export default function ProductsPage() {
       return;
     }
     setProducts([]);
+    setCategories([]);
+    setCategoriesLoading(false);
+    setCategoriesError(null);
     setError(null);
     setShowAddModal(false);
     // Reset form state when switching shops
@@ -200,10 +230,11 @@ export default function ProductsPage() {
     setSuccessMessage("");
     const controller = new AbortController();
     fetchProducts(currentShop.id, controller.signal, currentRequestId);
+    fetchCategories(currentShop.id, controller.signal, currentCategoryRequestId);
     return () => {
       controller.abort();
     };
-  }, [currentShop?.id, fetchProducts]);
+  }, [currentShop?.id, fetchProducts, fetchCategories]);
 
   const archiveProduct = async (productId) => {
     if (!currentShop?.id) {
@@ -325,13 +356,43 @@ export default function ProductsPage() {
                   {formErrors.barcode && <p className="text-red-600 text-xs">{formErrors.barcode}</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Category ID</label>
-                  <input
+                  <label className="block text-sm font-medium mb-1" htmlFor="product-category">Category</label>
+                  <select
+                    id="product-category"
                     name="category_id"
-                    value={formData.category_id}
+                    value={formData.category_id || ""}
                     onChange={handleInputChange}
                     className="w-full border rounded px-2 py-1 border-border"
-                  />
+                    disabled={categoriesLoading}
+                  >
+                    <option value="">
+                      {categoriesLoading ? "Loading categories…" : "No category"}
+                    </option>
+                    {categories
+                      .filter((cat) => cat.is_active !== false || cat.id === formData.category_id)
+                      .map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </option>
+                      ))}
+                  </select>
+                  {categoriesError && (
+                    <div className="flex items-center space-x-2 mt-1">
+                      <p className="text-red-600 text-xs">{categoriesError}</p>
+                      {currentShop?.id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            categoryRequestIdRef.current += 1;
+                            fetchCategories(currentShop.id, undefined, categoryRequestIdRef.current);
+                          }}
+                          className="text-xs text-accent underline"
+                        >
+                          Retry
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="col-span-2">
                   <label className="block text-sm font-medium mb-1">Description</label>
@@ -423,7 +484,9 @@ export default function ProductsPage() {
                     <td className="px-4 py-2">{product.name}</td>
                     <td className="px-4 py-2">{product.sku}</td>
                     <td className="px-4 py-2">{product.barcode}</td>
-                    <td className="px-4 py-2">{product.category_id}</td>
+                    <td className="px-4 py-2">
+                      {categories.find((c) => c.id === product.category_id)?.name || product.category_id || "—"}
+                    </td>
                     <td className="px-4 py-2">{product.unit}</td>
                     <td className="px-4 py-2">{product.selling_price}</td>
                     {isOwner && <td className="px-4 py-2">{product.purchase_cost}</td>}
