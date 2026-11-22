@@ -219,11 +219,11 @@ export default function ReceivePurchaseModal({
     >
       <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-3xl overflow-hidden my-8 max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-surface shrink-0">
-          <div>
+        <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4 border-b border-border bg-surface shrink-0">
+          <div className="min-w-0 flex-1">
             <h2
               id="receive-purchase-title"
-              className="text-lg font-bold text-primary"
+              className="break-all text-base sm:text-lg font-bold text-primary"
             >
               Receive Stock: {purchase.purchase_order_number}
             </h2>
@@ -243,7 +243,7 @@ export default function ReceivePurchaseModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1" noValidate>
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 overflow-y-auto min-h-0 flex-1" noValidate>
           {formError && (
             <div
               className="p-3.5 rounded-xl bg-danger border border-red-200 text-red-800 flex items-start gap-2 text-sm"
@@ -285,8 +285,8 @@ export default function ReceivePurchaseModal({
                           : 'border-border bg-background opacity-60'
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-2">
-                        <label className="flex items-center gap-2 cursor-pointer">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <label className="flex min-w-0 items-center gap-2 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={item.include}
@@ -295,11 +295,11 @@ export default function ReceivePurchaseModal({
                             }
                             className="w-4 h-4 rounded text-accent focus:ring-accent"
                           />
-                          <span className="font-semibold text-sm text-primary">
+                          <span className="min-w-0 break-words font-semibold text-sm text-primary">
                             {item.product_name}
                           </span>
                         </label>
-                        <span className="text-xs text-secondary">
+                        <span className="min-w-0 break-words text-xs text-secondary">
                           Ordered: {item.ordered_quantity} | Remaining:{' '}
                           <span className="font-semibold text-accent">
                             {item.remaining_quantity}
@@ -440,12 +440,12 @@ export default function ReceivePurchaseModal({
           )}
 
           {/* Footer Actions */}
-          <div className="flex justify-end gap-3 pt-4 border-t border-border shrink-0">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 pt-4 border-t border-border shrink-0">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="px-4 py-2 border border-border rounded-xl text-sm font-medium text-secondary hover:text-primary hover:bg-background transition-colors disabled:opacity-50"
+              className="w-full sm:w-auto px-4 py-2 border border-border rounded-xl text-sm font-medium text-secondary hover:text-primary hover:bg-background transition-colors disabled:opacity-50"
             >
               {createdReceiptId ? 'Done / Close' : 'Cancel'}
             </button>
@@ -453,7 +453,7 @@ export default function ReceivePurchaseModal({
               <button
                 type="submit"
                 disabled={submitting || !confirmReceive}
-                className="px-5 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                className="w-full sm:w-auto px-5 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition-colors disabled:opacity-50"
               >
                 {submitting ? 'Recording Receipt...' : 'Confirm Stock Receipt'}
               </button>

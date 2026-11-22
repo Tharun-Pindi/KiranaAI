@@ -270,6 +270,27 @@ describe('InventoryPage and Stock Components', () => {
     expect(screen.getByText('Ganesh Kirana Store')).toBeInTheDocument();
   });
 
+  it('keeps the header responsive and its navigation and actions accessible', async () => {
+    setupMocks();
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('product-row-prod-1')).toBeInTheDocument();
+    });
+
+    const headerContainer = screen.getByRole('banner').firstElementChild;
+    expect(headerContainer).toHaveClass('min-h-16', 'flex-col', 'lg:h-16', 'lg:flex-row');
+
+    const actions = screen.getByTestId('receive-stock-btn').parentElement;
+    expect(actions).toHaveClass('w-full', 'flex-wrap', 'lg:flex-nowrap');
+
+    expect(screen.getByRole('heading', { name: 'Inventory Management' })).toBeInTheDocument();
+    expect(screen.getByText('Ganesh Kirana Store')).toHaveClass('max-w-full', 'break-words');
+    expect(screen.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Manage Catalog' })).toHaveAttribute('href', '/products');
+    expect(screen.getByRole('button', { name: 'Refresh inventory' })).toBeInTheDocument();
+  });
+
   it('calculates inventory overview metrics accurately', async () => {
     // Total sellable stock:
     // prod-1: 12 + 8 = 20
@@ -349,6 +370,56 @@ describe('InventoryPage and Stock Components', () => {
     expect(screen.getByTestId('batch-table-prod-3')).toBeInTheDocument();
     expect(screen.getByTestId('batch-status-expired')).toBeInTheDocument();
     expect(screen.getByTestId('batch-status-expiring-soon')).toBeInTheDocument();
+  });
+
+  it('wraps long inventory and movement values inside readable scrollable tables', async () => {
+    const longProductName = 'UnusuallyLongProductName'.repeat(6);
+    const longSku = 'SKU'.repeat(32);
+    const longBatchReference = 'BATCHREFERENCE'.repeat(7);
+    const products = sampleProducts.map((product) => (
+      product.id === 'prod-1'
+        ? { ...product, name: longProductName, sku: longSku }
+        : product
+    ));
+    const batches = sampleBatches.map((batch) => (
+      batch.id === 'b-1'
+        ? { ...batch, batch_reference: longBatchReference }
+        : batch
+    ));
+    const movements = sampleMovements.map((movement) => (
+      movement.id === 'mov-1'
+        ? { ...movement, batch: { batch_reference: longBatchReference } }
+        : movement
+    ));
+    setupMocks({ products, batches, movements });
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('product-row-prod-1')).toBeInTheDocument();
+      expect(screen.getByTestId('movement-row-mov-1')).toBeInTheDocument();
+    });
+
+    const stockTable = screen.getByTestId('stock-table');
+    expect(stockTable).toHaveClass('min-w-[64rem]');
+    expect(stockTable.closest('.overflow-x-auto')).toContainElement(stockTable);
+    expect(
+      screen.getByTestId('product-row-prod-1').querySelector('.break-words'),
+    ).toHaveTextContent(longProductName);
+    expect(screen.getByText(longSku)).toHaveClass('break-all');
+
+    fireEvent.click(screen.getByTestId('expand-btn-prod-1'));
+    expect(screen.getByTestId('batch-table-prod-1')).toHaveClass('min-w-[40rem]');
+    expect(screen.getAllByText(longBatchReference).every((node) => (
+      node.classList.contains('break-all')
+    ))).toBe(true);
+
+    const movementTable = screen.getByTestId('movements-table');
+    expect(movementTable).toHaveClass('min-w-[72rem]');
+    expect(movementTable.closest('.overflow-x-auto')).toContainElement(movementTable);
+    const movementProductCell = Array.from(
+      screen.getByTestId('movement-row-mov-1').querySelectorAll('td'),
+    ).find((cell) => cell.textContent.includes(longProductName));
+    expect(movementProductCell).toHaveClass('break-words');
   });
 
   it('filters products by search term', async () => {

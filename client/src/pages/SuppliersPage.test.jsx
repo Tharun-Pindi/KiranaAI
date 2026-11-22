@@ -95,6 +95,43 @@ describe('SuppliersPage', () => {
     expect(screen.getByText('j@acme.com')).toBeInTheDocument();
   });
 
+  test('wraps the heading actions and contains long supplier names in the scrollable table', async () => {
+    const longSupplierName = 'VeryLongSupplierName'.repeat(8);
+    const longSupplierEmail = `${'contact'.repeat(12)}@example.test`;
+    apiClient.get.mockResolvedValueOnce({
+      data: {
+        data: [{
+          id: 'long-name',
+          name: longSupplierName,
+          email: longSupplierEmail,
+          is_active: true,
+        }],
+      },
+    });
+
+    render(<SuppliersPage />);
+
+    const heading = screen.getByRole('heading', { name: 'Suppliers' });
+    await screen.findByText(longSupplierName);
+
+    expect(heading.parentElement).toHaveClass('flex-col', 'sm:flex-row');
+
+    const addButton = screen.getByRole('button', { name: 'Add Supplier' });
+    const refreshButton = screen.getByRole('button', { name: 'Refresh' });
+    expect(addButton.parentElement).toHaveClass('flex-wrap');
+    expect(addButton).toHaveClass('min-h-11');
+    expect(refreshButton).toHaveClass('min-h-11');
+
+    const supplierCell = screen.getByText(longSupplierName).closest('td');
+    const table = supplierCell.closest('table');
+    const scrollContainer = supplierCell.closest('.overflow-x-auto');
+    expect(screen.getByText(longSupplierName)).toHaveClass('break-words');
+    expect(screen.getByText(longSupplierEmail)).toHaveClass('break-all');
+    expect(table).toHaveClass('min-w-[56rem]');
+    expect(scrollContainer).toHaveClass('overflow-x-auto');
+    expect(scrollContainer).toContainElement(table);
+  });
+
   test('Add Supplier button visible for owner', async () => {
     useShop.mockReturnValue({
       currentShop: mockShop,

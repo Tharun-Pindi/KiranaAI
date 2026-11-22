@@ -465,6 +465,34 @@ describe('ReceivePurchaseModal', () => {
     expect(apiClient.post).not.toHaveBeenCalled();
   });
 
+  it('wraps long purchase and product values in the receipt modal', () => {
+    const longOrderNumber = 'PO-REFERENCE-'.repeat(10);
+    const longProductName = 'UnusuallyLongProductName'.repeat(8);
+
+    render(
+      <ReceivePurchaseModal
+        isOpen={true}
+        onClose={vi.fn()}
+        purchase={{
+          ...mockPurchaseForReceive,
+          purchase_order_number: longOrderNumber,
+          items: [{
+            ...mockPurchaseForReceive.items[0],
+            product: { name: longProductName, unit: 'L' },
+          }],
+        }}
+        shopId={mockShopId}
+        onSuccess={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', {
+      name: `Receive Stock: ${longOrderNumber}`,
+    })).toHaveClass('break-all');
+    expect(screen.getByText(longProductName)).toHaveClass('break-words');
+    expect(screen.getByText(/Ordered: 50 \| Remaining:/)).toHaveClass('break-words');
+  });
+
   it('reuses the same idempotency key when retrying after a failure', async () => {
     // First attempt fails
     apiClient.post.mockRejectedValueOnce(new Error('Temporary network glitch'));

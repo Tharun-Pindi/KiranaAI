@@ -15,6 +15,7 @@ import { apiClient } from '../lib/api.js';
 import CreatePurchaseModal from '../components/purchases/CreatePurchaseModal.jsx';
 import PurchaseDetailsModal from '../components/purchases/PurchaseDetailsModal.jsx';
 import ReceivePurchaseModal from '../components/purchases/ReceivePurchaseModal.jsx';
+import ResponsiveNavigation from '../components/ResponsiveNavigation.jsx';
 
 export default function PurchasesPage() {
   const { currentShop, currentMembership, hasPermission } = useShop();
@@ -145,35 +146,19 @@ export default function PurchasesPage() {
             </div>
           </div>
 
-          <div className="flex items-center space-x-3">
-            <Link
-              to="/inventory"
-              className="px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-            >
-              Inventory
-            </Link>
-            <Link
-              to="/products"
-              className="px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-            >
-              Products
-            </Link>
-            <Link
-              to="/suppliers"
-              className="px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-            >
-              Suppliers
-            </Link>
-            <Link
-              to="/purchases"
-              className="px-3 py-1.5 border border-accent text-xs font-medium rounded-lg text-accent bg-softGreen"
-            >
-              Purchases
-            </Link>
-            <span className="hidden md:inline-block text-xs font-medium text-secondary truncate max-w-xs pl-2">
-              {user?.email}
-            </span>
-          </div>
+          <ResponsiveNavigation
+            items={[
+              { to: '/inventory', label: 'Inventory' },
+              { to: '/products', label: 'Products' },
+              { to: '/suppliers', label: 'Suppliers' },
+              { to: '/purchases', label: 'Purchases', active: true },
+            ]}
+            trailing={
+              <span className="hidden xl:inline-block text-xs font-medium text-secondary truncate max-w-[180px] xl:max-w-xs pl-2">
+                {user?.email}
+              </span>
+            }
+          />
         </div>
       </header>
 
@@ -215,7 +200,7 @@ export default function PurchasesPage() {
 
         {/* Filters and Search Bar */}
         <div className="bg-surface p-4 rounded-2xl border border-border shadow-xs flex items-center justify-between flex-wrap gap-3">
-          <div className="relative flex-1 min-w-[240px]">
+          <div className="relative flex-1 min-w-0 w-full sm:w-auto">
             <Search className="w-4 h-4 text-secondary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -292,7 +277,7 @@ export default function PurchasesPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-border text-left text-xs">
+              <table className="min-w-[60rem] table-auto divide-y divide-border text-left text-xs">
                 <thead className="bg-background text-secondary uppercase font-semibold">
                   <tr>
                     <th className="px-5 py-3">PO Number</th>
@@ -307,10 +292,14 @@ export default function PurchasesPage() {
                   {filteredPurchases.map((po) => (
                     <tr key={po.id} className="hover:bg-background/50 transition-colors">
                       <td className="px-5 py-3.5 font-semibold text-primary">
-                        {po.purchase_order_number}
+                        <span className="block min-w-0 break-all">
+                          {po.purchase_order_number}
+                        </span>
                       </td>
                       <td className="px-5 py-3.5">
-                        {po.supplier?.name || 'N/A'}
+                        <span className="block min-w-0 break-words">
+                          {po.supplier?.name || 'N/A'}
+                        </span>
                       </td>
                       <td className="px-5 py-3.5 text-secondary">
                         {new Date(po.ordered_at).toLocaleDateString()}

@@ -50,6 +50,35 @@ describe('ReceiveStockModal Idempotency and Behavior', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('wraps long pending product, batch, and idempotency values', () => {
+    const longProductName = 'UnusuallyLongProductName'.repeat(8);
+    const longBatchReference = 'BATCHREFERENCE'.repeat(10);
+    const pendingKey = '550e8400-e29b-41d4-a716-446655440000';
+    writePending(
+      userId,
+      shopId,
+      operationType,
+      pendingKey,
+      {
+        shop_id: shopId,
+        product_id: 'prod-1',
+        movement_type: 'stock_received',
+        quantity_change: 10,
+        batch_reference: longBatchReference,
+        reason: 'Long value recovery test',
+      },
+    );
+
+    renderModal({
+      products: [{ ...mockProducts[0], name: longProductName }],
+    });
+
+    expect(screen.getByTestId('pending-op-banner')).toBeInTheDocument();
+    expect(screen.getByText(longProductName)).toHaveClass('break-words');
+    expect(screen.getByText(longBatchReference)).toHaveClass('break-all');
+    expect(screen.getByText(pendingKey)).toHaveClass('break-all');
+  });
+
   it('validates required fields and form input constraints (requirement 13)', async () => {
     renderModal();
 

@@ -287,7 +287,7 @@ export default function StockMovementHistory({
       ) : (
         <div className="overflow-x-auto">
           <table
-            className="w-full text-left text-sm border-collapse"
+            className="w-full min-w-[72rem] table-auto border-collapse text-left text-sm"
             data-testid="movements-table"
           >
             <thead>
@@ -327,7 +327,7 @@ export default function StockMovementHistory({
                     </td>
 
                     {/* Product Name */}
-                    <td className="py-3 px-4 font-semibold text-primary">
+                    <td className="py-3 px-4 break-words font-semibold text-primary">
                       {productName}
                     </td>
 
@@ -365,7 +365,7 @@ export default function StockMovementHistory({
                     </td>
 
                     {/* Batch Reference */}
-                    <td className="py-3 px-4 font-mono text-xs text-secondary">
+                    <td className="py-3 px-4 break-all font-mono text-xs text-secondary">
                       {batchRef}
                     </td>
 

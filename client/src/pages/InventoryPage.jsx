@@ -263,34 +263,35 @@ export default function InventoryPage() {
     <div className="min-h-screen bg-background">
       {/* Top Header */}
       <header className="bg-surface border-b border-border sticky top-0 z-10 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
+        <div className="max-w-7xl mx-auto flex min-h-16 flex-col gap-3 px-4 py-3 sm:px-6 lg:h-16 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-0">
+          <div className="flex min-w-0 items-center gap-3">
             <Link
               to="/"
-              className="p-1.5 rounded-lg hover:bg-background text-secondary transition-colors"
+              className="shrink-0 p-1.5 rounded-lg hover:bg-background text-secondary transition-colors"
               title="Back to Dashboard"
+              aria-label="Back to dashboard"
             >
               <ArrowLeft className="w-5 h-5" />
             </Link>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h1 className="text-lg font-bold text-primary tracking-tight">
                   Inventory Management
                 </h1>
-                <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-softGreen text-accent">
+                <span className="max-w-full break-words px-2 py-0.5 text-xs font-medium rounded-full bg-softGreen text-accent">
                   {currentShop?.name || 'Active Store'}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:flex-nowrap lg:justify-end">
             {/* Receive Stock */}
             {canReceiveStock ? (
               <button
                 type="button"
                 onClick={() => setIsReceiveModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-accent text-white text-xs font-medium rounded-lg hover:bg-accent/95 shadow-xs transition-colors"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-accent/95 lg:py-1.5"
                 data-testid="receive-stock-btn"
               >
                 <PackagePlus className="w-3.5 h-3.5" />
@@ -299,7 +300,7 @@ export default function InventoryPage() {
             ) : (
               <div
                 title="Staff permission 'inventory.receive' required"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-400 text-xs font-medium rounded-lg cursor-not-allowed border border-gray-200"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 bg-gray-100 px-3 py-2 text-xs font-medium text-gray-400 cursor-not-allowed lg:py-1.5"
                 data-testid="receive-stock-btn-disabled"
               >
                 <PackagePlus className="w-3.5 h-3.5" />
@@ -312,7 +313,7 @@ export default function InventoryPage() {
               <button
                 type="button"
                 onClick={() => setIsAdjustModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-border text-primary text-xs font-medium rounded-lg hover:bg-background shadow-xs transition-colors"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-white px-3 py-2 text-xs font-medium text-primary shadow-xs transition-colors hover:bg-background lg:py-1.5"
                 data-testid="adjust-stock-btn"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600" />
@@ -321,7 +322,7 @@ export default function InventoryPage() {
             ) : (
               <div
                 title="Staff permission 'inventory.adjust' required"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-400 text-xs font-medium rounded-lg cursor-not-allowed border border-gray-200"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 bg-gray-100 px-3 py-2 text-xs font-medium text-gray-400 cursor-not-allowed lg:py-1.5"
                 data-testid="adjust-stock-btn-disabled"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -334,7 +335,7 @@ export default function InventoryPage() {
               <button
                 type="button"
                 onClick={() => setIsDamagedModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-border text-red-700 text-xs font-medium rounded-lg hover:bg-red-50/50 shadow-xs transition-colors"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-white px-3 py-2 text-xs font-medium text-red-700 shadow-xs transition-colors hover:bg-red-50/50 lg:py-1.5"
                 data-testid="damaged-stock-btn"
               >
                 <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
@@ -343,7 +344,7 @@ export default function InventoryPage() {
             ) : (
               <div
                 title="Staff permission 'inventory.damage' required"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-400 text-xs font-medium rounded-lg cursor-not-allowed border border-gray-200"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 bg-gray-100 px-3 py-2 text-xs font-medium text-gray-400 cursor-not-allowed lg:py-1.5"
                 data-testid="damaged-stock-btn-disabled"
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
@@ -355,14 +356,15 @@ export default function InventoryPage() {
               type="button"
               onClick={handleRefresh}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors disabled:opacity-50"
+              aria-label="Refresh inventory"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-white px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-background disabled:opacity-50 lg:py-1.5"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh</span>
             </button>
             <Link
               to="/products"
-              className="inline-flex items-center px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
+              className="inline-flex shrink-0 items-center whitespace-nowrap rounded-lg border border-border bg-white px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-background lg:py-1.5"
             >
               {canManageProducts ? 'Manage Catalog' : 'View Catalog'}
             </Link>

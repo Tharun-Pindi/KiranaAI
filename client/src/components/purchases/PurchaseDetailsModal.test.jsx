@@ -122,4 +122,45 @@ describe('PurchaseDetailsModal cost visibility', () => {
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
     expect(screen.queryByText(/NaN|undefined|null/)).not.toBeInTheDocument();
   });
+
+  it('wraps long order, supplier, product and receipt values within the modal', async () => {
+    const longOrderNumber = 'PURCHASE-REFERENCE-'.repeat(8);
+    const longSupplierName = 'SupplierName'.repeat(10);
+    const longProductName = 'ProductName'.repeat(10);
+    const longSku = 'SKU'.repeat(24);
+    const longReceiptKey = 'RECEIPT-KEY-'.repeat(10);
+    renderPurchaseDetails(false, {
+      ...purchase,
+      purchase_order_number: longOrderNumber,
+      supplier: { name: longSupplierName },
+      items: [{
+        ...purchase.items[0],
+        product: { name: longProductName, sku: longSku, unit: 'kg' },
+      }],
+      receipts: [{
+        ...purchase.receipts[0],
+        idempotency_key: longReceiptKey,
+        notes: `Inspection note ${longProductName}`,
+        receipt_items: [{
+          ...purchase.receipts[0].receipt_items[0],
+          purchase_item_id: 'item-1',
+        }],
+      }],
+    });
+
+    expect(await screen.findByRole('heading', {
+      name: `Purchase Order: ${longOrderNumber}`,
+    })).toHaveClass('break-all');
+    expect(screen.getByText(longSupplierName)).toHaveClass('break-words');
+    expect(screen.getAllByText(longProductName).some((node) => (
+      node.classList.contains('break-words')
+    ))).toBe(true);
+    expect(screen.getByText(`SKU: ${longSku}`)).toHaveClass('break-all');
+    expect(screen.getByText(`Key: ${longReceiptKey}`)).toHaveClass('break-all');
+    expect(screen.getByText(`Notes: Inspection note ${longProductName}`)).toHaveClass('break-words');
+
+    const table = screen.getByRole('table');
+    expect(table).toHaveClass('min-w-[48rem]');
+    expect(table.closest('.overflow-x-auto')).toContainElement(table);
+  });
 });

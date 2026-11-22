@@ -236,6 +236,35 @@ describe("ProductsPage purchase cost access", () => {
     });
   });
 
+  it("uses a mobile-safe product form with a scrollable body and persistent footer", async () => {
+    mockUseShop.mockReturnValue({
+      currentShop: mockShop,
+      currentMembership: { role: "owner" },
+      hasPermission: vi.fn(() => true),
+    });
+
+    render(<ProductsPage />);
+    expect(await screen.findByText("Rice")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Add Product/i }));
+
+    const dialog = screen.getByRole("dialog", { name: "Add Product" });
+    const form = dialog.querySelector("form");
+    const fieldGrid = form.querySelector(".grid");
+    const scrollRegion = fieldGrid.parentElement;
+    const saveButton = screen.getByRole("button", { name: "Save" });
+
+    expect(dialog.firstElementChild).toHaveClass("max-h-[90vh]", "overflow-hidden");
+    expect(fieldGrid).toHaveClass("grid-cols-1", "sm:grid-cols-2");
+    expect(scrollRegion).toHaveClass(
+      "overflow-x-hidden",
+      "overflow-y-auto",
+      "min-h-0",
+    );
+    expect(scrollRegion).toContainElement(screen.getByLabelText("Name *"));
+    expect(scrollRegion).not.toContainElement(saveButton);
+    expect(saveButton.parentElement).toHaveClass("shrink-0");
+  });
+
   it("staff with manage permission does not see purchase cost column or field and omits it from POST", async () => {
     mockUseShop.mockReturnValue({
       currentShop: mockShop,
@@ -529,5 +558,39 @@ describe("ProductsPage category selection", () => {
     expect(await screen.findByText("Rice")).toBeInTheDocument();
     // Since mockProduct has category_id: "cat-uuid-1", and mockCategories has name "Grains"
     expect(await screen.findByText("Grains")).toBeInTheDocument();
+  });
+
+  it("wraps long product names and identifiers inside the scrollable products table", async () => {
+    const longName = "LongProductName".repeat(12);
+    const longSku = "SKU".repeat(32);
+    const longBarcode = "BARCODE".repeat(24);
+    mockApiClient.get.mockImplementation((url) => {
+      if (url.startsWith("/categories")) {
+        return Promise.resolve({ data: { data: mockCategories } });
+      }
+      if (url.startsWith("/products")) {
+        return Promise.resolve({
+          data: {
+            data: [{
+              ...mockProduct,
+              name: longName,
+              sku: longSku,
+              barcode: longBarcode,
+            }],
+          },
+        });
+      }
+      return Promise.resolve({ data: { data: [] } });
+    });
+
+    render(<ProductsPage />);
+
+    expect(await screen.findByText(longName)).toBeInTheDocument();
+    const table = screen.getByRole("table");
+    expect(table).toHaveClass("min-w-[64rem]");
+    expect(table.closest(".overflow-x-auto")).toContainElement(table);
+    expect(screen.getByText(longName)).toHaveClass("break-words");
+    expect(screen.getByText(longSku)).toHaveClass("break-all");
+    expect(screen.getByText(longBarcode)).toHaveClass("break-all");
   });
 });

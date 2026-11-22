@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { apiClient } from '../lib/api.js';
 import CreateSaleModal from '../components/sales/CreateSaleModal.jsx';
 import SaleDetailsModal from '../components/sales/SaleDetailsModal.jsx';
+import ResponsiveNavigation from '../components/ResponsiveNavigation.jsx';
 
 export default function SalesPage() {
   const { currentShop, hasPermission } = useShop();
@@ -101,29 +102,18 @@ export default function SalesPage() {
               </span>
             </div>
           </div>
-          <div className="flex items-center space-x-3">
-            <Link
-              to="/inventory"
-              className="px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-            >
-              Inventory
-            </Link>
-            <Link
-              to="/products"
-              className="px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-            >
-              Products
-            </Link>
-            <Link
-              to="/sales"
-              className="px-3 py-1.5 border border-accent text-xs font-medium rounded-lg text-accent bg-softGreen"
-            >
-              Sales
-            </Link>
-            <span className="hidden md:inline-block text-xs font-medium text-secondary truncate max-w-xs pl-2">
-              {user?.email}
-            </span>
-          </div>
+          <ResponsiveNavigation
+            items={[
+              { to: '/inventory', label: 'Inventory' },
+              { to: '/products', label: 'Products' },
+              { to: '/sales', label: 'Sales', active: true },
+            ]}
+            trailing={
+              <span className="hidden xl:inline-block text-xs font-medium text-secondary truncate max-w-[180px] xl:max-w-xs pl-2">
+                {user?.email}
+              </span>
+            }
+          />
         </div>
       </header>
 
@@ -131,8 +121,8 @@ export default function SalesPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         {/* Page Title & Actions */}
         <div className="flex items-center justify-between flex-wrap gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-primary">Sales</h1>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-bold text-primary break-words">Sales</h1>
             <p className="text-xs text-secondary mt-0.5">
               View and create sales for the selected shop.
             </p>
@@ -185,37 +175,39 @@ export default function SalesPage() {
           <div className="text-center py-4 text-gray-600">No sales found.</div>
         )}
         {!loading && !error && filteredSales.length > 0 && (
-          <table className="min-w-full table-auto border">
-            <thead>
-              <tr className="bg-gray-100">
-                <th className="px-2 py-1">Invoice #</th>
-                <th className="px-2 py-1">Date</th>
-                <th className="px-2 py-1">Total</th>
-                <th className="px-2 py-1">Payment Method</th>
-                <th className="px-2 py-1">Status</th>
-                <th className="px-2 py-1">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredSales.map((sale) => (
-                <tr key={sale.id} className="border-t">
-                  <td className="px-2 py-1">{sale.invoice_number || '-'}</td>
-                  <td className="px-2 py-1">{new Date(sale.created_at).toLocaleDateString()}</td>
-                  <td className="px-2 py-1">₹{Number(sale.total_amount ?? 0).toFixed(2)}</td>
-                  <td className="px-2 py-1">{sale.payment_method || '-'}</td>
-                  <td className="px-2 py-1 capitalize">{sale.payment_status || '-'}</td>
-                  <td className="px-2 py-1 text-center">
-                    <button
-                      onClick={() => setDetailsSaleId(sale.id)}
-                      className="text-primary hover:underline"
-                    >
-                      View
-                    </button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="min-w-[44rem] table-auto border">
+              <thead>
+                <tr className="bg-gray-100">
+                  <th className="px-2 py-1">Invoice #</th>
+                  <th className="px-2 py-1">Date</th>
+                  <th className="px-2 py-1">Total</th>
+                  <th className="px-2 py-1">Payment Method</th>
+                  <th className="px-2 py-1">Status</th>
+                  <th className="px-2 py-1">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filteredSales.map((sale) => (
+                  <tr key={sale.id} className="border-t">
+                    <td className="break-all px-2 py-1">{sale.invoice_number || '-'}</td>
+                    <td className="px-2 py-1">{new Date(sale.created_at).toLocaleDateString()}</td>
+                    <td className="px-2 py-1">₹{Number(sale.total_amount ?? 0).toFixed(2)}</td>
+                    <td className="px-2 py-1">{sale.payment_method || '-'}</td>
+                    <td className="px-2 py-1 capitalize">{sale.payment_status || '-'}</td>
+                    <td className="px-2 py-1 text-center">
+                      <button
+                        onClick={() => setDetailsSaleId(sale.id)}
+                        className="text-primary hover:underline"
+                      >
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </main>
 

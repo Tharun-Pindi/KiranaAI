@@ -289,7 +289,7 @@ export default function StockTable({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse" data-testid="stock-table">
+          <table className="w-full min-w-[64rem] table-auto border-collapse text-left text-sm" data-testid="stock-table">
             <thead>
               <tr className="border-b border-border bg-background/50 text-xs font-semibold text-secondary uppercase tracking-wider">
                 <th className="py-3.5 px-4 w-10"></th>
@@ -331,17 +331,17 @@ export default function StockTable({
                         ) : null}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-primary">{product.name}</div>
+                        <div className="min-w-0 break-words font-semibold text-primary">{product.name}</div>
                         {product.unit && (
                           <div className="text-xs text-secondary mt-0.5">
                             Unit: {product.unit}
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs text-secondary">
+                      <td className="py-3 px-4 break-all font-mono text-xs text-secondary">
                         {product.sku || '—'}
                       </td>
-                      <td className="py-3 px-4 text-xs text-secondary">
+                      <td className="py-3 px-4 break-words text-xs text-secondary">
                         {product.category?.name || product.category_name || '—'}
                       </td>
                       <td className="py-3 px-4 text-right font-medium text-secondary">
@@ -391,7 +391,7 @@ export default function StockTable({
                               Active Batches ({product.batches.length})
                             </div>
                             <div className="overflow-x-auto">
-                              <table className="w-full text-xs text-left" data-testid={`batch-table-${product.id}`}>
+                              <table className="w-full min-w-[40rem] table-auto text-left text-xs" data-testid={`batch-table-${product.id}`}>
                                 <thead>
                                   <tr className="text-secondary border-b border-border/80">
                                     <th className="pb-2 font-medium">Batch Reference</th>
@@ -408,7 +408,7 @@ export default function StockTable({
                                       data-testid={`batch-row-${batch.id}`}
                                       className={batch.isExpired ? 'opacity-70 bg-red-50/30' : ''}
                                     >
-                                      <td className="py-2 font-mono font-medium text-primary">
+                                      <td className="py-2 break-all font-mono font-medium text-primary">
                                         {batch.batch_reference}
                                       </td>
                                       <td className="py-2 text-secondary">

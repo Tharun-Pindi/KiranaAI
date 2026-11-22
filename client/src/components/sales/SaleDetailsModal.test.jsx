@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import SaleDetailsModal from './SaleDetailsModal.jsx';
 
@@ -85,6 +85,45 @@ describe('SaleDetailsModal', () => {
     });
 
     expect(apiClient.get).toHaveBeenCalledWith('/sales/sale-1?shop_id=shop-uuid-1');
+  });
+
+  it('keeps the item table scrollable and the modal actions visible with long product names', async () => {
+    const longProductName = 'LongProductNameWithoutSpaces'.repeat(8);
+    apiClient.get.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          ...mockSale,
+          sale_items: [{ ...mockSale.sale_items[0], product_name: longProductName }],
+        },
+      },
+    });
+
+    render(
+      <SaleDetailsModal saleId="sale-1" shopId="shop-uuid-1" isOpen={true} onClose={vi.fn()} />,
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Sale Details' });
+    const modal = dialog;
+    expect(modal).toHaveClass('max-h-[90vh]', 'flex-col', 'overflow-hidden');
+
+    const header = screen.getByTestId('sale-details-header');
+    const content = screen.getByTestId('sale-details-scroll-content');
+    const footer = screen.getByTestId('sale-details-footer');
+    expect(modal.children[0]).toBe(header);
+    expect(modal.children[1]).toBe(content);
+    expect(modal.children[2]).toBe(footer);
+    expect(content).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto', 'overflow-x-hidden');
+
+    const table = screen.getByRole('table');
+    const scrollContainer = screen.getByTestId('sale-items-scroll');
+    expect(scrollContainer).toHaveClass('max-w-full', 'overflow-x-auto');
+    expect(scrollContainer).toContainElement(table);
+    expect(table).toHaveClass('min-w-[36rem]', 'table-fixed');
+    expect(screen.getByText(longProductName)).toHaveClass('break-words');
+
+    expect(within(footer).getByRole('button', { name: 'Refresh' })).toHaveClass('min-h-11');
+    expect(within(footer).getByRole('button', { name: 'Close' })).toHaveClass('min-h-11');
   });
 
   it('shows error state on fetch failure', async () => {

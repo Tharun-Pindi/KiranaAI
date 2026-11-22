@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import HomePage from './HomePage.jsx';
 import { ShopContext } from '../context/ShopContext.jsx';
@@ -84,6 +84,29 @@ describe('HomePage Staff and Owner Experience', () => {
 
     // Operational cards include Staff Management
     expect(screen.getByText('Staff Management')).toBeInTheDocument();
+  });
+
+  it('opens permission-filtered mobile navigation and closes after selecting a route', () => {
+    renderWithProviders({
+      role: 'staff',
+      user: { id: staffId, email: 'staff@kirana.ai' },
+      permissions: {
+        inventory: { view: true },
+        sales: { view: true },
+      },
+    });
+
+    const toggle = screen.getByRole('button', { name: 'Open navigation menu' });
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Inventory' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sales' })).toBeInTheDocument();
+    expect(screen.queryByTestId('nav-staff-link')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Sales' }));
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('renders staff operational terminal hiding owner controls and internal UUIDs', () => {

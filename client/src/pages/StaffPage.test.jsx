@@ -116,6 +116,54 @@ describe('StaffPage Component', () => {
     expect(screen.getByTestId(`remove-staff-${staffUserId}`)).toBeInTheDocument();
   });
 
+  it('keeps the header responsive and its shop and actions accessible', async () => {
+    apiClient.get.mockResolvedValueOnce({
+      data: { success: true, data: [] },
+    });
+
+    renderStaffPage();
+    await screen.findByTestId('staff-empty-state');
+
+    const headerContainer = screen.getByRole('banner').firstElementChild;
+    expect(headerContainer).toHaveClass('min-h-16', 'flex-col', 'lg:h-16', 'lg:flex-row');
+
+    expect(screen.getByText('Staff Management')).toBeInTheDocument();
+    expect(screen.getByText('Sri Krishna Stores')).toHaveClass('max-w-full', 'break-words');
+    expect(screen.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute('href', '/');
+
+    const addStaffButton = screen.getByRole('button', { name: 'Add Staff Member' });
+    expect(addStaffButton).toHaveAttribute('data-testid', 'add-staff-button');
+    expect(addStaffButton).toHaveClass('min-h-11', 'lg:min-h-0');
+    expect(addStaffButton.parentElement).toHaveClass('w-full', 'lg:w-auto');
+  });
+
+  it('keeps long staff emails and user IDs within the horizontally scrollable table', async () => {
+    const longEmail = `${'employee-address'.repeat(8)}@kirana.store`;
+    const longUserId = 'usr_identifier_'.repeat(8);
+    apiClient.get.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: [{
+          id: 'mem-long',
+          shop_id: mockShopId,
+          user_id: longUserId,
+          role: 'staff',
+          permissions: {},
+          email: longEmail,
+        }],
+      },
+    });
+
+    renderStaffPage();
+    await screen.findByText(longEmail);
+
+    const table = screen.getByTestId('staff-table');
+    expect(table).toHaveClass('min-w-[56rem]');
+    expect(table.closest('.overflow-x-auto')).toContainElement(table);
+    expect(screen.getByText(longEmail)).toHaveClass('break-all');
+    expect(screen.getByText(longUserId)).toHaveClass('break-all');
+  });
+
   it('blocks non-owner staff users with access denied view', async () => {
     renderStaffPage({
       authValue: {

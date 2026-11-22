@@ -281,27 +281,27 @@ export default function DamagedStockModal({
           </div>
         </div>
         <div className="bg-white rounded-lg border border-amber-200 p-3 space-y-1">
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <span className="text-secondary font-medium">Product:</span>
-            <span className="font-semibold">{productName}</span>
+            <span className="min-w-0 break-words text-right font-semibold">{productName}</span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <span className="text-secondary font-medium">Quantity change:</span>
             <span className="font-bold text-red-600">{p?.quantity_change}</span>
           </div>
           {p?.product_batch_id && (
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-2">
               <span className="text-secondary font-medium">Batch ID:</span>
-              <span className="font-mono text-xs">{p.product_batch_id}</span>
+              <span className="min-w-0 break-all text-right font-mono text-xs">{p.product_batch_id}</span>
             </div>
           )}
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <span className="text-secondary font-medium">Reason:</span>
-            <span className="italic">{p?.reason}</span>
+            <span className="min-w-0 break-words text-right italic">{p?.reason}</span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <span className="text-secondary font-medium">Idempotency key:</span>
-            <span className="font-mono text-xs text-secondary">{pendingOp.key}</span>
+            <span className="min-w-0 break-all text-right font-mono text-xs text-secondary">{pendingOp.key}</span>
           </div>
         </div>
         {blockedByPending && (
@@ -332,14 +332,14 @@ export default function DamagedStockModal({
       aria-modal="true"
       aria-labelledby="damaged-stock-title"
     >
-      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-lg overflow-hidden my-8">
+      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-lg overflow-hidden my-8 max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <div className="flex items-center gap-2.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-6 py-4 border-b border-border">
+          <div className="flex min-w-0 items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-danger text-red-600 flex items-center justify-center">
               <AlertTriangle className="w-4 h-4" />
             </div>
-            <h2 id="damaged-stock-title" className="text-base font-bold text-primary">
+            <h2 id="damaged-stock-title" className="min-w-0 break-words text-base font-bold text-primary">
               Record Damaged Stock
             </h2>
           </div>
@@ -356,7 +356,7 @@ export default function DamagedStockModal({
 
         {/* Confirmation State */}
         {isConfirming ? (
-          <div className="p-6 space-y-4">
+          <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
             {/* Show pending banner even in confirmation state */}
             {pendingOp && renderPendingBanner()}
 
@@ -368,9 +368,9 @@ export default function DamagedStockModal({
             </div>
 
             <div className="bg-background rounded-xl p-4 border border-border space-y-2.5 text-xs">
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-secondary font-medium">Product:</span>
-                <span className="font-semibold text-primary">{selectedProduct?.name}</span>
+                <span className="min-w-0 break-words text-right font-semibold text-primary">{selectedProduct?.name}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-secondary font-medium">Current Stock:</span>
@@ -380,9 +380,9 @@ export default function DamagedStockModal({
                 <span className="text-secondary font-medium">Damaged Deduction:</span>
                 <span className="font-bold text-red-600">-{formData.quantity}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-secondary font-medium">Target Batch:</span>
-                <span className="text-primary font-medium">
+                <span className="min-w-0 break-all text-right font-medium text-primary">
                   {selectedBatch ? selectedBatch.batch_reference : 'Auto FEFO (Oldest active batch)'}
                 </span>
               </div>
@@ -394,7 +394,7 @@ export default function DamagedStockModal({
               </div>
               <div className="border-t border-border pt-2">
                 <span className="text-secondary font-medium block mb-1">Reason:</span>
-                <span className="text-primary italic">"{formData.reason}"</span>
+                <span className="break-words text-primary italic">"{formData.reason}"</span>
               </div>
             </div>
 
@@ -405,16 +405,16 @@ export default function DamagedStockModal({
                 data-testid="damaged-stock-error"
               >
                 <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-                <span>{apiError}</span>
+                <span className="break-words">{apiError}</span>
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3 pt-3 border-t border-border shrink-0">
               <button
                 type="button"
                 onClick={() => setIsConfirming(false)}
                 disabled={isSubmitting}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-border text-primary hover:bg-background transition-colors"
+                className="w-full sm:w-auto px-4 py-2 text-xs font-medium rounded-xl border border-border text-primary hover:bg-background transition-colors"
               >
                 Back to Edit
               </button>
@@ -422,7 +422,7 @@ export default function DamagedStockModal({
                 type="button"
                 onClick={handleConfirmedSubmit}
                 disabled={isSubmitting}
-                className="px-4 py-2 text-xs font-medium rounded-xl bg-red-600 text-white hover:bg-red-700 shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                className="w-full sm:w-auto px-4 py-2 text-xs font-medium rounded-xl bg-red-600 text-white hover:bg-red-700 shadow-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
                 data-testid="confirm-damaged-stock-btn"
               >
                 {isSubmitting ? (
@@ -438,7 +438,7 @@ export default function DamagedStockModal({
           </div>
         ) : (
           /* Main Input Form */
-          <form onSubmit={handleInitialSubmit} className="p-6 space-y-4">
+          <form onSubmit={handleInitialSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
             {/* Pending-op recovery banner */}
             {pendingOp && renderPendingBanner()}
 
@@ -449,7 +449,7 @@ export default function DamagedStockModal({
                 data-testid="damaged-stock-error"
               >
                 <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-                <span>{apiError}</span>
+                <span className="break-words">{apiError}</span>
               </div>
             )}
 
@@ -573,17 +573,17 @@ export default function DamagedStockModal({
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3 pt-3 border-t border-border shrink-0">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-border text-primary hover:bg-background transition-colors"
+                className="w-full sm:w-auto px-4 py-2 text-xs font-medium rounded-xl border border-border text-primary hover:bg-background transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-xs font-medium rounded-xl bg-red-600 text-white hover:bg-red-700 shadow-sm transition-colors"
+                className="w-full sm:w-auto px-4 py-2 text-xs font-medium rounded-xl bg-red-600 text-white hover:bg-red-700 shadow-sm transition-colors"
                 data-testid="submit-damaged-stock"
               >
                 Review Deduction

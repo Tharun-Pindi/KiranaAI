@@ -208,14 +208,14 @@ export default function SupplierProductsModal({
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-3xl overflow-hidden my-8">
+      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-3xl overflow-hidden my-8 max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4 border-b border-border">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center shrink-0">
               <span className="text-sm font-medium">{supplier?.name?.[0] ?? "S"}</span>
             </div>
-            <h2 id="supplier-products-title" className="text-base font-bold text-primary">
+            <h2 id="supplier-products-title" className="min-w-0 break-words text-base font-bold text-primary">
               {supplier?.name ?? "Supplier"} – Product Associations
             </h2>
           </div>
@@ -230,7 +230,7 @@ export default function SupplierProductsModal({
           </button>
         </div>
         {/* Body */}
-        <div className="p-6 space-y-6">
+        <div className="min-h-0 overflow-y-auto p-4 sm:p-6 space-y-6 flex-1">
           {/* Success / error messages */}
           {successMessage && (
             <div className="p-3 rounded-xl bg-success border border-green-200 text-green-800 flex items-center gap-2">
@@ -254,7 +254,7 @@ export default function SupplierProductsModal({
               <p className="text-center text-muted">No products associated.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="min-w-full table-auto border border-border">
+                <table className="min-w-[48rem] table-auto border border-border">
                   <thead className="bg-gray-100">
                     <tr>
                       <th className="px-4 py-2 text-left">Product</th>
@@ -273,8 +273,15 @@ export default function SupplierProductsModal({
                       const prod = resolveProduct(assoc);
                       return (
                         <tr key={assoc.id || `${assoc.supplier_id}-${assoc.product_id}`} className="border-t border-border">
-                          <td className="px-4 py-2">{prod.name ?? "-"}{prod.sku ? ` (SKU ${prod.sku})` : ""}</td>
-                          <td className="px-4 py-2">{assoc.supplier_sku ?? "-"}</td>
+                          <td className="px-4 py-2">
+                            <div className="break-words">{prod.name ?? "-"}</div>
+                            {prod.sku && (
+                              <div className="break-all text-xs text-secondary">
+                                SKU: {prod.sku}
+                              </div>
+                            )}
+                          </td>
+                          <td className="break-all px-4 py-2">{assoc.supplier_sku ?? "-"}</td>
                           {isOwner && (
                             <td className="px-4 py-2">
                               {assoc.last_purchase_cost ?? "-"}
@@ -366,11 +373,11 @@ export default function SupplierProductsModal({
                     Mark as preferred supplier
                   </label>
                 </div>
-                <div className="flex space-x-2 mt-2">
+                <div className="flex flex-col sm:flex-row gap-2 mt-2">
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:opacity-50"
+                    className="w-full sm:w-auto px-4 py-2 bg-primary text-white rounded hover:bg-primary-dark disabled:opacity-50"
                   >
                     {submitting ? "Adding…" : "Add Association"}
                   </button>
@@ -378,7 +385,7 @@ export default function SupplierProductsModal({
                     type="button"
                     onClick={resetForm}
                     disabled={submitting}
-                    className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 disabled:opacity-50"
+                    className="w-full sm:w-auto px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 disabled:opacity-50"
                   >
                     Reset
                   </button>

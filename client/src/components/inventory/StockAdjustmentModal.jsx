@@ -332,9 +332,9 @@ export default function StockAdjustmentModal({
         >
           <div className="flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-            <div>
+            <div className="min-w-0">
               <p className="font-semibold mb-1">Storage Error / Corrupted Operation</p>
-              <p className="text-red-800">
+              <p className="break-words text-red-800">
                 A corrupted or inaccessible pending operation record was detected in browser storage.
                 To prevent accidental duplicate stock movements or data loss, new submissions are blocked.
               </p>
@@ -356,60 +356,60 @@ export default function StockAdjustmentModal({
       >
         <div className="flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-          <div>
+          <div className="min-w-0">
             <p className="font-semibold mb-1">Unresolved operation detected</p>
-            <p className="text-amber-800">
+            <p className="break-words text-amber-800">
               A previous stock adjustment may already have been processed. Retrying with the same
               key is safe — the server will deduplicate it automatically.
             </p>
           </div>
         </div>
-        <div className="bg-white rounded-lg border border-amber-200 p-3 space-y-1">
-          <div className="flex justify-between">
-            <span className="text-secondary font-medium">Product:</span>
-            <span className="font-semibold">{productName}</span>
+        <div className="min-w-0 space-y-1 rounded-lg border border-amber-200 bg-white p-3">
+          <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
+            <span className="shrink-0 font-medium text-secondary">Product:</span>
+            <span className="min-w-0 break-words text-right font-semibold">{productName}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-secondary font-medium">Direction:</span>
-            <span className={`font-bold ${direction === 'Increase' ? 'text-accent' : 'text-red-600'}`}>
+          <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
+            <span className="shrink-0 font-medium text-secondary">Direction:</span>
+            <span className={`min-w-0 break-words text-right font-bold ${direction === 'Increase' ? 'text-accent' : 'text-red-600'}`}>
               {direction}
             </span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-secondary font-medium">Quantity change:</span>
-            <span className="font-semibold">{p?.quantity_change}</span>
+          <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
+            <span className="shrink-0 font-medium text-secondary">Quantity change:</span>
+            <span className="min-w-0 break-words text-right font-semibold">{p?.quantity_change}</span>
           </div>
           {p?.batch_reference && (
-            <div className="flex justify-between">
-              <span className="text-secondary font-medium">New Batch:</span>
-              <span className="font-semibold">{p.batch_reference}</span>
+            <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
+              <span className="shrink-0 font-medium text-secondary">New Batch:</span>
+              <span className="min-w-0 break-words text-right font-semibold">{p.batch_reference}</span>
             </div>
           )}
           {p?.product_batch_id && (
-            <div className="flex justify-between">
-              <span className="text-secondary font-medium">Batch ID:</span>
-              <span className="font-mono text-xs">{p.product_batch_id}</span>
+            <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
+              <span className="shrink-0 font-medium text-secondary">Batch ID:</span>
+              <span className="min-w-0 break-all text-right font-mono text-xs">{p.product_batch_id}</span>
             </div>
           )}
           {p?.unit_cost !== null && p?.unit_cost !== undefined && (
-            <div className="flex justify-between">
-              <span className="text-secondary font-medium">Unit Cost:</span>
-              <span>₹{p.unit_cost}</span>
+            <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
+              <span className="shrink-0 font-medium text-secondary">Unit Cost:</span>
+              <span className="min-w-0 break-words text-right">₹{p.unit_cost}</span>
             </div>
           )}
           {p?.expires_on && (
-            <div className="flex justify-between">
-              <span className="text-secondary font-medium">Expiry:</span>
-              <span>{p.expires_on}</span>
+            <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
+              <span className="shrink-0 font-medium text-secondary">Expiry:</span>
+              <span className="min-w-0 break-words text-right">{p.expires_on}</span>
             </div>
           )}
-          <div className="flex justify-between">
-            <span className="text-secondary font-medium">Reason:</span>
-            <span className="italic">{p?.reason}</span>
+          <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
+            <span className="shrink-0 font-medium text-secondary">Reason:</span>
+            <span className="min-w-0 break-words text-right italic">{p?.reason}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-secondary font-medium">Idempotency key:</span>
-            <span className="font-mono text-xs text-secondary">{pendingOp.key}</span>
+          <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
+            <span className="shrink-0 font-medium text-secondary">Idempotency key:</span>
+            <span className="min-w-0 break-all text-right font-mono text-xs text-secondary">{pendingOp.key}</span>
           </div>
         </div>
         {blockedByPending && (
@@ -423,7 +423,7 @@ export default function StockAdjustmentModal({
             type="button"
             onClick={handleRetryPending}
             disabled={isSubmitting}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50"
+            className="min-h-11 rounded-lg bg-amber-600 px-3 py-2 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
             data-testid="retry-pending-btn"
           >
             {isSubmitting ? 'Retrying...' : 'Retry saved operation'}
@@ -435,19 +435,19 @@ export default function StockAdjustmentModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="adjust-stock-title"
     >
-      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-lg overflow-hidden my-8">
+      <div className="flex max-h-[90vh] w-full max-w-lg min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-softBlue text-blue-700 flex items-center justify-center">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-softBlue text-blue-700">
               <SlidersHorizontal className="w-4 h-4" />
             </div>
-            <h2 id="adjust-stock-title" className="text-base font-bold text-primary">
+            <h2 id="adjust-stock-title" className="min-w-0 break-words text-base font-bold text-primary">
               Manual Stock Adjustment
             </h2>
           </div>
@@ -455,7 +455,7 @@ export default function StockAdjustmentModal({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="p-1 rounded-lg text-secondary hover:text-primary hover:bg-background transition-colors"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-background hover:text-primary"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
@@ -464,7 +464,11 @@ export default function StockAdjustmentModal({
 
         {/* Confirmation State */}
         {isConfirming ? (
-          <div className="p-6 space-y-4">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div
+              className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:p-6"
+              data-testid="adjustment-scroll-content"
+            >
             {/* Show pending banner even in confirmation state */}
             {pendingOp && renderPendingBanner()}
 
@@ -475,26 +479,26 @@ export default function StockAdjustmentModal({
               </p>
             </div>
 
-            <div className="bg-background rounded-xl p-4 border border-border space-y-2.5 text-xs">
-              <div className="flex justify-between">
+            <div className="min-w-0 space-y-2.5 rounded-xl border border-border bg-background p-4 text-xs">
+              <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
                 <span className="text-secondary font-medium">Product:</span>
-                <span className="font-semibold text-primary">{selectedProduct?.name}</span>
+                <span className="min-w-0 break-words text-right font-semibold text-primary">{selectedProduct?.name}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
                 <span className="text-secondary font-medium">Adjustment Type:</span>
                 <span
-                  className={`font-bold ${
+                  className={`min-w-0 break-words text-right font-bold ${
                     formData.direction === 'INCREASE' ? 'text-accent' : 'text-red-600'
                   }`}
                 >
                   {formData.direction === 'INCREASE' ? '+ Increase Stock' : '- Decrease Stock'}
                 </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
                 <span className="text-secondary font-medium">Current Stock:</span>
                 <span className="font-semibold text-primary">{currentStock}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
                 <span className="text-secondary font-medium">Adjustment Quantity:</span>
                 <span className="font-bold text-primary">{formData.quantity}</span>
               </div>
@@ -513,7 +517,7 @@ export default function StockAdjustmentModal({
               </div>
               <div className="border-t border-border pt-2">
                 <span className="text-secondary font-medium block mb-1">Reason:</span>
-                <span className="text-primary italic">"{formData.reason}"</span>
+                <span className="break-words text-primary italic">"{formData.reason}"</span>
               </div>
             </div>
 
@@ -524,16 +528,19 @@ export default function StockAdjustmentModal({
                 data-testid="adjust-stock-error"
               >
                 <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-                <span>{apiError}</span>
+                <span className="min-w-0 break-words">{apiError}</span>
               </div>
             )}
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+            </div>
+            <div
+              className="flex shrink-0 flex-col gap-2 border-t border-border p-4 pt-3 sm:flex-row sm:justify-end sm:gap-3 sm:p-6 sm:pt-3"
+              data-testid="adjustment-sticky-footer"
+            >
               <button
                 type="button"
                 onClick={() => setIsConfirming(false)}
                 disabled={isSubmitting}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-border text-primary hover:bg-background transition-colors"
+                className="min-h-11 w-full rounded-xl border border-border px-4 py-2 text-xs font-medium text-primary transition-colors hover:bg-background sm:w-auto"
               >
                 Back to Edit
               </button>
@@ -541,7 +548,7 @@ export default function StockAdjustmentModal({
                 type="button"
                 onClick={handleConfirmedSubmit}
                 disabled={isSubmitting}
-                className="px-4 py-2 text-xs font-medium rounded-xl bg-accent text-white hover:bg-accent/95 shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-accent/95 disabled:opacity-50 sm:w-auto"
                 data-testid="confirm-adjust-stock-btn"
               >
                 {isSubmitting ? (
@@ -557,7 +564,11 @@ export default function StockAdjustmentModal({
           </div>
         ) : (
           /* Main Input Form */
-          <form onSubmit={handleInitialSubmit} className="p-6 space-y-4">
+          <form onSubmit={handleInitialSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div
+              className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:p-6"
+              data-testid="adjustment-scroll-content"
+            >
             {/* Pending-op recovery banner */}
             {pendingOp && renderPendingBanner()}
 
@@ -568,7 +579,7 @@ export default function StockAdjustmentModal({
                 data-testid="adjust-stock-error"
               >
                 <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-                <span>{apiError}</span>
+                <span className="min-w-0 break-words">{apiError}</span>
               </div>
             )}
 
@@ -581,7 +592,7 @@ export default function StockAdjustmentModal({
                 name="product_id"
                 value={formData.product_id}
                 onChange={handleInputChange}
-                className={`w-full px-3 py-2 text-sm bg-background border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent ${
+                className={`w-full min-w-0 rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent ${
                   formErrors.product_id ? 'border-red-400' : 'border-border'
                 }`}
                 data-testid="adjust-product-select"
@@ -594,7 +605,7 @@ export default function StockAdjustmentModal({
                 ))}
               </select>
               {formErrors.product_id && (
-                <p className="text-xs text-red-600 mt-1" data-testid="error-product-id">
+                <p className="mt-1 break-words text-xs text-red-600" data-testid="error-product-id">
                   {formErrors.product_id}
                 </p>
               )}
@@ -602,9 +613,9 @@ export default function StockAdjustmentModal({
 
             {/* Current Stock Banner */}
             {selectedProduct && (
-              <div className="bg-background rounded-xl p-3 border border-border flex items-center justify-between text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-border bg-background p-3 text-xs">
                 <span className="text-secondary font-medium">Current Available Stock:</span>
-                <span className="font-bold text-primary" data-testid="current-stock-display">
+                <span className="min-w-0 break-words text-right font-bold text-primary" data-testid="current-stock-display">
                   {currentStock} {selectedProduct.unit || 'units'}
                 </span>
               </div>
@@ -615,11 +626,11 @@ export default function StockAdjustmentModal({
               <label className="block text-xs font-semibold text-secondary uppercase tracking-wider mb-1.5">
                 Adjustment Direction <span className="text-red-500">*</span>
               </label>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="adjustment-direction-options">
                 <button
                   type="button"
                   onClick={() => handleDirectionChange('INCREASE')}
-                  className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                  className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
                     formData.direction === 'INCREASE'
                       ? 'bg-softGreen text-accent border-accent/40 shadow-xs'
                       : 'bg-background text-secondary border-border hover:bg-background/80'
@@ -632,7 +643,7 @@ export default function StockAdjustmentModal({
                 <button
                   type="button"
                   onClick={() => handleDirectionChange('DECREASE')}
-                  className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                  className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
                     formData.direction === 'DECREASE'
                       ? 'bg-danger text-red-700 border-red-300 shadow-xs'
                       : 'bg-background text-secondary border-border hover:bg-background/80'
@@ -663,7 +674,7 @@ export default function StockAdjustmentModal({
                 data-testid="adjust-quantity-input"
               />
               {formErrors.quantity && (
-                <p className="text-xs text-red-600 mt-1" data-testid="error-quantity">
+                <p className="mt-1 break-words text-xs text-red-600" data-testid="error-quantity">
                   {formErrors.quantity}
                 </p>
               )}
@@ -671,9 +682,9 @@ export default function StockAdjustmentModal({
 
             {/* Resulting Stock Preview */}
             {selectedProduct && formData.quantity && !formErrors.quantity && (
-              <div className="bg-softBlue/40 rounded-xl p-3 border border-blue-100 flex items-center justify-between text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-blue-100 bg-softBlue/40 p-3 text-xs">
                 <span className="text-blue-900 font-medium">Resulting Stock Preview:</span>
-                <span className="font-bold text-blue-900" data-testid="resulting-stock-preview">
+                <span className="min-w-0 break-words text-right font-bold text-blue-900" data-testid="resulting-stock-preview">
                   {resultingStock} {selectedProduct.unit || 'units'}
                 </span>
               </div>
@@ -687,12 +698,12 @@ export default function StockAdjustmentModal({
                 </label>
 
                 {formData.direction === 'INCREASE' && (
-                  <div className="flex gap-2 mb-2">
+                  <div className="mb-2 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => setFormData((p) => ({ ...p, target_type: 'EXISTING_BATCH' }))}
                       disabled={availableBatches.length === 0}
-                      className={`px-3 py-1 rounded-lg text-xs font-medium border ${
+                      className={`min-h-11 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium ${
                         formData.target_type === 'EXISTING_BATCH'
                           ? 'bg-softGreen text-accent border-accent/40'
                           : 'bg-background text-secondary border-border'
@@ -703,7 +714,7 @@ export default function StockAdjustmentModal({
                     <button
                       type="button"
                       onClick={() => setFormData((p) => ({ ...p, target_type: 'NEW_BATCH' }))}
-                      className={`px-3 py-1 rounded-lg text-xs font-medium border ${
+                      className={`min-h-11 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium ${
                         formData.target_type === 'NEW_BATCH'
                           ? 'bg-softGreen text-accent border-accent/40'
                           : 'bg-background text-secondary border-border'
@@ -721,7 +732,7 @@ export default function StockAdjustmentModal({
                       name="product_batch_id"
                       value={formData.product_batch_id}
                       onChange={handleInputChange}
-                      className="w-full px-3 py-2 text-sm bg-background border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent"
+                      className="w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
                       data-testid="adjust-batch-select"
                     >
                       {formData.direction === 'DECREASE' && (
@@ -735,7 +746,7 @@ export default function StockAdjustmentModal({
                       ))}
                     </select>
                     {formErrors.product_batch_id && (
-                      <p className="text-xs text-red-600 mt-1" data-testid="error-batch-id">
+                      <p className="mt-1 break-words text-xs text-red-600" data-testid="error-batch-id">
                         {formErrors.product_batch_id}
                       </p>
                     )}
@@ -752,24 +763,24 @@ export default function StockAdjustmentModal({
                         placeholder="New Batch Reference *"
                         value={formData.batch_reference}
                         onChange={handleInputChange}
-                        className={`w-full px-3 py-2 text-sm bg-background border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent ${
+                        className={`w-full min-w-0 rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent ${
                           formErrors.batch_reference ? 'border-red-400' : 'border-border'
                         }`}
                         data-testid="adjust-new-batch-input"
                       />
                       {formErrors.batch_reference && (
-                        <p className="text-xs text-red-600 mt-1" data-testid="error-batch-reference">
+                        <p className="mt-1 break-words text-xs text-red-600" data-testid="error-batch-reference">
                           {formErrors.batch_reference}
                         </p>
                       )}
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="new-batch-fields">
                       <input
                         type="date"
                         name="expires_on"
                         value={formData.expires_on}
                         onChange={handleInputChange}
-                        className="w-full px-3 py-1.5 text-xs bg-background border border-border rounded-xl"
+                        className="w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-xs"
                         title="Expiry Date"
                       />
                       <input
@@ -779,7 +790,7 @@ export default function StockAdjustmentModal({
                         placeholder="Unit Cost ₹"
                         value={formData.unit_cost}
                         onChange={handleInputChange}
-                        className="w-full px-3 py-1.5 text-xs bg-background border border-border rounded-xl"
+                        className="w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-xs"
                       />
                     </div>
                   </div>
@@ -804,24 +815,28 @@ export default function StockAdjustmentModal({
                 data-testid="adjust-reason-input"
               />
               {formErrors.reason && (
-                <p className="text-xs text-red-600 mt-1" data-testid="error-reason">
+                <p className="mt-1 break-words text-xs text-red-600" data-testid="error-reason">
                   {formErrors.reason}
                 </p>
               )}
             </div>
 
+            </div>
             {/* Actions */}
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+            <div
+              className="flex shrink-0 flex-col gap-2 border-t border-border p-4 pt-3 sm:flex-row sm:justify-end sm:gap-3 sm:p-6 sm:pt-3"
+              data-testid="adjustment-sticky-footer"
+            >
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-border text-primary hover:bg-background transition-colors"
+                className="min-h-11 w-full rounded-xl border border-border px-4 py-2 text-xs font-medium text-primary transition-colors hover:bg-background sm:w-auto"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-xs font-medium rounded-xl bg-accent text-white hover:bg-accent/95 shadow-sm transition-colors"
+                className="min-h-11 w-full rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-accent/95 sm:w-auto"
                 data-testid="submit-adjust-stock"
               >
                 Review Adjustment

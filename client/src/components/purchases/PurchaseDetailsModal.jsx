@@ -106,15 +106,15 @@ export default function PurchaseDetailsModal({
     >
       <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-4xl overflow-hidden my-8 max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-surface shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4 border-b border-border bg-surface shrink-0">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <h2
               id="purchase-details-title"
-              className="text-lg font-bold text-primary"
+              className="min-w-0 break-all text-base sm:text-lg font-bold text-primary"
             >
               Purchase Order: {purchase?.purchase_order_number || 'Details'}
             </h2>
-            {purchase && getStatusBadge(purchase.status)}
+            {purchase && <span className="shrink-0">{getStatusBadge(purchase.status)}</span>}
           </div>
           <button
             type="button"
@@ -127,7 +127,7 @@ export default function PurchaseDetailsModal({
         </div>
 
         {/* Content Body */}
-        <div className="p-6 space-y-6 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 space-y-6 overflow-y-auto flex-1">
           {error && (
             <div className="p-4 rounded-xl bg-danger border border-red-200 text-red-800 flex items-center justify-between gap-2 text-sm">
               <div className="flex items-center gap-2">
@@ -152,11 +152,11 @@ export default function PurchaseDetailsModal({
             <>
               {/* Order Metadata Overview */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 p-4 rounded-xl bg-background border border-border">
-                <div>
+                <div className="min-w-0">
                   <span className="block text-xs font-medium text-secondary uppercase tracking-wider">
                     Supplier
                   </span>
-                  <span className="text-sm font-semibold text-primary">
+                  <span className="break-words text-sm font-semibold text-primary">
                     {purchase.supplier?.name || 'N/A'}
                   </span>
                 </div>
@@ -182,7 +182,7 @@ export default function PurchaseDetailsModal({
                   <span className="block text-xs font-medium text-secondary uppercase tracking-wider">
                     Notes
                   </span>
-                  <span className="text-xs text-secondary truncate block">
+                  <span className="block truncate text-xs text-secondary" title={purchase.notes || 'None'}>
                     {purchase.notes || 'None'}
                   </span>
                 </div>
@@ -190,7 +190,7 @@ export default function PurchaseDetailsModal({
 
               {/* Ordered Products Table */}
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
                   <h3 className="text-sm font-semibold text-primary uppercase tracking-wider">
                     Ordered Line Items
                   </h3>
@@ -206,7 +206,7 @@ export default function PurchaseDetailsModal({
                 </div>
 
                 <div className="overflow-x-auto border border-border rounded-xl">
-                  <table className="min-w-full divide-y divide-border text-left text-xs">
+                  <table className="min-w-[48rem] table-auto divide-y divide-border text-left text-xs">
                     <thead className="bg-background text-secondary uppercase font-semibold">
                       <tr>
                         <th className="px-4 py-2.5">Product</th>
@@ -230,11 +230,11 @@ export default function PurchaseDetailsModal({
                         return (
                           <tr key={item.id}>
                             <td className="px-4 py-3">
-                              <div className="font-medium">
+                              <div className="break-words font-medium">
                                 {item.product?.name || 'Unknown Product'}
                               </div>
                               {item.product?.sku && (
-                                <div className="text-[11px] text-secondary">
+                                <div className="break-all text-[11px] text-secondary">
                                   SKU: {item.product.sku}
                                 </div>
                               )}
@@ -291,23 +291,23 @@ export default function PurchaseDetailsModal({
                         key={rcpt.id}
                         className="p-3.5 rounded-xl border border-border bg-background space-y-2"
                       >
-                        <div className="flex items-center justify-between text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <div className="flex items-center gap-2">
                             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                            <span className="font-semibold text-primary">
+                            <span className="break-words font-semibold text-primary">
                               Receipt Date:{' '}
                               {new Date(rcpt.received_at).toLocaleString()}
                             </span>
                           </div>
                           {rcpt.idempotency_key && (
-                            <span className="text-[11px] font-mono text-secondary">
+                            <span className="min-w-0 break-all text-right font-mono text-[11px] text-secondary">
                               Key: {rcpt.idempotency_key}
                             </span>
                           )}
                         </div>
 
                         {rcpt.notes && (
-                          <div className="text-xs text-secondary pl-6">
+                          <div className="break-words text-xs text-secondary pl-6">
                             Notes: {rcpt.notes}
                           </div>
                         )}
@@ -327,12 +327,12 @@ export default function PurchaseDetailsModal({
                               return (
                                 <li
                                   key={ri.id}
-                                  className="flex items-center justify-between"
+                                  className="flex flex-wrap items-center justify-between gap-2"
                                 >
-                                  <span>
+                                  <span className="min-w-0 break-words">
                                     {matchingItem?.product?.name || 'Product'}
                                   </span>
-                                  <span className="font-medium text-emerald-800">
+                                  <span className="shrink-0 font-medium text-emerald-800">
                                     + {Number(ri.quantity_received)}{' '}
                                     {matchingItem?.product?.unit || ''}
                                     {receiptCost ? ` (${receiptCost})` : ''}
@@ -363,11 +363,11 @@ export default function PurchaseDetailsModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-border bg-surface shrink-0 flex justify-end">
+        <div className="px-4 py-3 sm:px-6 sm:py-4 border-t border-border bg-surface shrink-0 flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 border border-border rounded-xl text-sm font-medium text-secondary hover:text-primary hover:bg-background transition-colors"
+            className="w-full sm:w-auto px-4 py-2 border border-border rounded-xl text-sm font-medium text-secondary hover:text-primary hover:bg-background transition-colors"
           >
             Close
           </button>

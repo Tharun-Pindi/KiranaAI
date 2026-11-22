@@ -115,7 +115,45 @@ describe('PurchasesPage', () => {
       expect(screen.getByText('ITC Limited')).toBeInTheDocument();
     });
 
+    const navigation = screen.getByRole('navigation', {
+      name: 'Primary navigation',
+    });
+    expect(navigation).toHaveClass('md:flex');
+    expect(screen.getByRole('link', { name: 'Purchases' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
     expect(apiClient.get).toHaveBeenCalledWith('/purchases?shop_id=shop-uuid-1');
+  });
+
+  it('wraps long purchase references and supplier names inside the scrollable table', async () => {
+    const longPurchaseNumber = 'PO-REFERENCE-'.repeat(8);
+    const longSupplierName = 'SupplierName'.repeat(10);
+    apiClient.get.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: [{
+          ...mockPurchasesList[0],
+          purchase_order_number: longPurchaseNumber,
+          supplier: { id: 'supplier-long', name: longSupplierName },
+        }],
+      },
+    });
+
+    render(
+      <BrowserRouter>
+        <PurchasesPage />
+      </BrowserRouter>,
+    );
+
+    await screen.findByText(longPurchaseNumber);
+
+    const table = screen.getByRole('table');
+    expect(table).toHaveClass('min-w-[60rem]');
+    expect(table.closest('.overflow-x-auto')).toContainElement(table);
+    expect(screen.getByText(longPurchaseNumber)).toHaveClass('break-all');
+    expect(screen.getByText(longSupplierName)).toHaveClass('break-words');
   });
 
   it('filters purchase orders by search term and status', async () => {

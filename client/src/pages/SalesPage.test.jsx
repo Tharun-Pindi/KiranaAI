@@ -72,6 +72,18 @@ describe('SalesPage', () => {
       expect(screen.getByText('INV-002')).toBeInTheDocument();
     });
 
+    const salesTable = screen.getByRole('table');
+    expect(salesTable.parentElement).toHaveClass('overflow-x-auto');
+
+    const navigation = screen.getByRole('navigation', {
+      name: 'Primary navigation',
+    });
+    expect(navigation).toHaveClass('md:flex');
+    expect(screen.getByRole('link', { name: 'Sales' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
     expect(apiClient.get).toHaveBeenCalledWith('/sales?shop_id=shop-uuid-1');
   });
 
@@ -93,6 +105,27 @@ describe('SalesPage', () => {
 
     expect(screen.queryByText('INV-001')).not.toBeInTheDocument();
     expect(screen.getByText('INV-002')).toBeInTheDocument();
+  });
+
+  it('wraps long invoice references within the existing scrollable sales table', async () => {
+    const longInvoiceNumber = 'INVOICE-REFERENCE-'.repeat(10);
+    apiClient.get.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: [{ ...mockSalesList[0], invoice_number: longInvoiceNumber }],
+      },
+    });
+
+    render(
+      <BrowserRouter>
+        <SalesPage />
+      </BrowserRouter>,
+    );
+
+    const invoiceCell = await screen.findByText(longInvoiceNumber);
+    const table = screen.getByRole('table');
+    expect(invoiceCell).toHaveClass('break-all');
+    expect(table.parentElement).toHaveClass('overflow-x-auto');
   });
 
   it('shows empty state when no sales exist', async () => {

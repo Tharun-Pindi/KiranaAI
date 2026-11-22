@@ -265,8 +265,8 @@ export default function CreatePurchaseModal({
       aria-modal="true"
       aria-labelledby="create-purchase-title"
     >
-      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-3xl overflow-hidden my-8">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-3xl overflow-hidden my-8 max-h-[90vh] flex flex-col">
+        <div className="flex shrink-0 items-center justify-between px-6 py-4 border-b border-border">
           <h2
             id="create-purchase-title"
             className="text-lg font-bold text-primary"
@@ -284,7 +284,7 @@ export default function CreatePurchaseModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5" noValidate>
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 overflow-y-auto min-h-0 flex-1" noValidate>
           {supplierError && (
             <div
               className="p-3 rounded-xl bg-danger border border-red-200 text-red-800 flex items-center gap-2 text-sm"
@@ -522,19 +522,19 @@ export default function CreatePurchaseModal({
               </div>
 
               {/* Modal Actions */}
-              <div className="flex justify-end gap-3 pt-4 border-t border-border">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 pt-4 border-t border-border shrink-0">
                 <button
                   type="button"
                   onClick={onClose}
                   disabled={submitting}
-                  className="px-4 py-2 border border-border rounded-xl text-sm font-medium text-secondary hover:text-primary hover:bg-background transition-colors disabled:opacity-50"
+                  className="w-full sm:w-auto px-4 py-2 border border-border rounded-xl text-sm font-medium text-secondary hover:text-primary hover:bg-background transition-colors disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-primary text-white rounded-xl text-sm font-medium hover:bg-primary-dark transition-colors disabled:opacity-50"
+                  className="w-full sm:w-auto px-5 py-2 bg-primary text-white rounded-xl text-sm font-medium hover:bg-primary-dark transition-colors disabled:opacity-50"
                 >
                   {submitting ? 'Creating Order...' : 'Create Purchase Order'}
                 </button>

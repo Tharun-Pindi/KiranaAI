@@ -64,6 +64,70 @@ describe('StockAdjustmentModal Idempotency and Behavior', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('uses responsive columns and keeps modal header and footers outside the scroll area', () => {
+    const longProductName = 'VeryLongProductNameWithoutSpaces'.repeat(6);
+    renderModal({
+      products: [
+        {
+          id: 'prod-long',
+          name: longProductName,
+          sellableStock: 20,
+          batches: [],
+        },
+      ],
+    });
+
+    const dialog = screen.getByRole('dialog');
+    const modal = dialog.firstElementChild;
+    expect(modal).toHaveClass('max-h-[90vh]', 'flex-col', 'overflow-hidden');
+    expect(modal.firstElementChild).toContainElement(
+      screen.getByRole('heading', { name: 'Manual Stock Adjustment' })
+    );
+    expect(screen.getByRole('button', { name: 'Close dialog' })).toHaveClass('min-h-11', 'min-w-11');
+
+    const form = screen.getByTestId('submit-adjust-stock').closest('form');
+    const formContent = screen.getByTestId('adjustment-scroll-content');
+    const formFooter = screen.getByTestId('adjustment-sticky-footer');
+    expect(form).toHaveClass('min-h-0', 'flex-1', 'flex-col');
+    expect(formContent).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto', 'overflow-x-hidden');
+    expect(formContent.parentElement).toBe(form);
+    expect(formFooter.parentElement).toBe(form);
+    expect(formFooter).toHaveClass('shrink-0');
+
+    const directionOptions = screen.getByTestId('adjustment-direction-options');
+    expect(directionOptions).toHaveClass('grid-cols-1', 'sm:grid-cols-2');
+    expect(screen.getByTestId('direction-increase')).toHaveClass('min-h-11');
+
+    fireEvent.change(screen.getByTestId('adjust-product-select'), {
+      target: { value: 'prod-long' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'New Batch' }));
+
+    const newBatchFields = screen.getByTestId('new-batch-fields');
+    expect(newBatchFields).toHaveClass('grid-cols-1', 'sm:grid-cols-2');
+    expect(screen.getByRole('button', { name: 'New Batch' })).toHaveClass('min-h-11');
+
+    fireEvent.change(screen.getByTestId('adjust-new-batch-input'), {
+      target: { value: 'BATCH-RESPONSIVE' },
+    });
+    fireEvent.change(screen.getByTestId('adjust-quantity-input'), {
+      target: { value: '1' },
+    });
+    fireEvent.change(screen.getByTestId('adjust-reason-input'), {
+      target: { value: 'Responsive layout test' },
+    });
+    fireEvent.click(screen.getByTestId('submit-adjust-stock'));
+
+    expect(screen.getByText('Confirm Stock Adjustment')).toBeInTheDocument();
+    expect(screen.getByText(longProductName)).toHaveClass('break-words');
+
+    const confirmationContent = screen.getByTestId('adjustment-scroll-content');
+    const confirmationFooter = screen.getByTestId('adjustment-sticky-footer');
+    expect(confirmationContent.parentElement).toBe(confirmationFooter.parentElement);
+    expect(confirmationContent).not.toContainElement(confirmationFooter);
+    expect(screen.getByTestId('confirm-adjust-stock-btn')).toHaveClass('min-h-11');
+  });
+
   it('validates required fields, direction rules, and reason (requirement 13)', () => {
     renderModal();
 

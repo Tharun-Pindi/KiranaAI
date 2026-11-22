@@ -120,9 +120,9 @@ export default function AddSupplierModal({ isOpen, onClose, onSupplierCreated, s
       aria-modal="true"
       aria-labelledby="add-supplier-title"
     >
-      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-lg overflow-hidden my-8">
+      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-lg overflow-hidden my-8 max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+        <div className="flex shrink-0 items-center justify-between px-6 py-4 border-b border-border">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4v16m8-8H4"/></svg>
@@ -142,7 +142,7 @@ export default function AddSupplierModal({ isOpen, onClose, onSupplierCreated, s
           </button>
         </div>
         {/* Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto min-h-0 flex-1" noValidate>
           {apiError && (
             <div className="p-3.5 rounded-xl bg-danger border border-red-200 text-red-800 text-xs flex items-start gap-2.5" role="alert">
               <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
@@ -246,9 +246,9 @@ export default function AddSupplierModal({ isOpen, onClose, onSupplierCreated, s
             />
           </div>
           {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-border mt-4">
-            <button type="button" onClick={onClose} disabled={isSubmitting} className="px-4 py-2 text-xs font-medium rounded-xl border border-border text-primary hover:bg-background transition-colors">Cancel</button>
-            <button type="submit" disabled={isSubmitting} className="px-4 py-2 text-xs font-medium rounded-xl bg-primary text-white hover:bg-primary-dark shadow-sm transition-colors flex items-center gap-1.5" data-testid="submit-supplier">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3 pt-3 border-t border-border mt-4 shrink-0">
+            <button type="button" onClick={onClose} disabled={isSubmitting} className="w-full sm:w-auto px-4 py-2 text-xs font-medium rounded-xl border border-border text-primary hover:bg-background transition-colors">Cancel</button>
+            <button type="submit" disabled={isSubmitting} className="w-full sm:w-auto px-4 py-2 text-xs font-medium rounded-xl bg-primary text-white hover:bg-primary-dark shadow-sm transition-colors flex items-center justify-center gap-1.5" data-testid="submit-supplier">
               {isSubmitting ? (
                 <>
                   <span className="inline-block animate-spin rounded-full h-3.5 w-3.5 border-2 border-white border-t-transparent" />

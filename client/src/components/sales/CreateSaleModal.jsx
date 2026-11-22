@@ -334,8 +334,8 @@ export default function CreateSaleModal({
       aria-modal="true"
       aria-labelledby="create-sale-title"
     >
-      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-3xl overflow-hidden my-8">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-3xl overflow-hidden my-8 max-h-[90vh] flex flex-col">
+        <div className="flex shrink-0 items-center justify-between px-6 py-4 border-b border-border">
           <h2
             id="create-sale-title"
             className="text-lg font-bold text-primary"
@@ -354,7 +354,7 @@ export default function CreateSaleModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5" noValidate>
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 overflow-y-auto min-h-0 flex-1" noValidate>
           {productLoadError && (
             <div
               className="p-3 rounded-xl bg-danger border border-red-200 text-red-800 flex items-center gap-2 text-sm"
@@ -646,12 +646,12 @@ export default function CreateSaleModal({
             </div>
           )}
 
-          <div className="flex justify-end space-x-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 shrink-0 pt-3 border-t border-border">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="px-4 py-2 rounded-xl border border-border text-primary hover:bg-background transition"
+              className="w-full sm:w-auto px-4 py-2 rounded-xl border border-border text-primary hover:bg-background transition"
             >
               Cancel
             </button>
@@ -664,7 +664,7 @@ export default function CreateSaleModal({
                 !!productLoadError ||
                 products.length === 0
               }
-              className="px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary-dark transition"
+              className="w-full sm:w-auto px-4 py-2 rounded-xl bg-primary text-white hover:bg-primary-dark transition"
             >
               {submitting ? 'Saving…' : 'Create Sale'}
             </button>

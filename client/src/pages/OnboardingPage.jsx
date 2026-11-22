@@ -114,11 +114,11 @@ export default function OnboardingPage() {
           </div>
 
           {hasShop && (
-            <div className="mb-6 p-3.5 rounded-xl bg-softBlue border border-[#D5E3F2] text-[#1E3A8A] text-xs flex items-center justify-between">
+            <div className="mb-6 p-3.5 rounded-xl bg-softBlue border border-[#D5E3F2] text-[#1E3A8A] text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <span>You already have an active store membership.</span>
               <Link
                 to="/"
-                className="font-semibold text-accent hover:underline ml-2 flex-shrink-0"
+                className="font-semibold text-accent hover:underline flex-shrink-0"
               >
                 Go to Dashboard &rarr;
               </Link>

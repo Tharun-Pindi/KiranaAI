@@ -311,34 +311,35 @@ export default function StaffPage() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="bg-surface border-b border-border sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
+        <div className="max-w-7xl mx-auto flex min-h-16 flex-col gap-3 px-4 py-3 sm:px-6 lg:h-16 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-0">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               to="/"
-              className="p-1.5 rounded-lg border border-border text-secondary hover:text-primary hover:bg-background transition-colors"
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-border p-1.5 text-secondary transition-colors hover:bg-background hover:text-primary lg:min-h-0 lg:min-w-0"
               title="Back to Dashboard"
+              aria-label="Back to dashboard"
             >
               <ArrowLeft className="w-5 h-5" />
             </Link>
-            <div className="w-9 h-9 rounded-lg bg-softGreen text-accent flex items-center justify-center font-bold text-lg">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-softGreen text-lg font-bold text-accent">
               K
             </div>
-            <div>
-              <div className="flex items-center space-x-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-lg font-bold text-primary tracking-tight">Staff Management</span>
-                <span className="hidden sm:inline-block px-2 py-0.5 text-xs font-medium rounded-full bg-softGreen text-accent">
+                <span className="min-w-0 max-w-full break-words rounded-full bg-softGreen px-2 py-0.5 text-xs font-medium text-accent">
                   {currentShop?.name || 'Store'}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex w-full lg:w-auto">
             <button
               type="button"
               data-testid="add-staff-button"
               onClick={openAddModal}
-              className="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-accent hover:bg-[#126b4a] text-white text-xs font-medium shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center w-full sm:w-auto whitespace-nowrap rounded-lg bg-accent px-3.5 py-2.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-[#126b4a] focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 lg:min-h-0 lg:py-1.5"
             >
               <UserPlus className="w-4 h-4 mr-1.5" />
               Add Staff Member
@@ -438,7 +439,7 @@ export default function StaffPage() {
         ) : (
           <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm" data-testid="staff-table">
+              <table className="w-full min-w-[56rem] table-auto text-left text-sm" data-testid="staff-table">
                 <thead className="bg-background border-b border-border text-xs text-secondary uppercase font-semibold">
                   <tr>
                     <th className="px-6 py-3.5">Staff Member</th>
@@ -453,16 +454,16 @@ export default function StaffPage() {
                     const badges = getPermissionSummary(staff.permissions);
                     return (
                       <tr key={staff.id || staff.user_id} className="hover:bg-background/40 transition-colors">
-                        <td className="px-6 py-4">
-                          <div className="flex items-center space-x-3">
+                        <td className="min-w-0 px-6 py-4">
+                          <div className="flex min-w-0 items-center gap-3">
                             <div className="w-9 h-9 rounded-full bg-softGreen text-accent font-bold text-xs flex items-center justify-center flex-shrink-0 uppercase">
                               {(staff.email || 'S')[0]}
                             </div>
-                            <div>
-                              <div className="font-semibold text-primary" data-testid="staff-email-cell">
+                            <div className="min-w-0 flex-1">
+                              <div className="break-all font-semibold text-primary" data-testid="staff-email-cell">
                                 {staff.email || 'Invited User'}
                               </div>
-                              <div className="text-xs text-secondary font-mono truncate max-w-xs">
+                              <div className="max-w-xs break-all font-mono text-xs text-secondary">
                                 {staff.user_id}
                               </div>
                             </div>
@@ -537,8 +538,8 @@ export default function StaffPage() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-surface rounded-2xl border border-border shadow-xl max-w-2xl w-full p-6 sm:p-8">
-            <div className="flex items-center justify-between pb-4 border-b border-border mb-6">
+          <div className="bg-surface rounded-2xl border border-border shadow-xl max-w-2xl w-full p-4 sm:p-6 md:p-8 max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex shrink-0 items-center justify-between pb-4 border-b border-border mb-6">
               <div className="flex items-center space-x-2.5">
                 <div className="w-8 h-8 rounded-lg bg-softGreen text-accent flex items-center justify-center">
                   <UserPlus className="w-4 h-4" />
@@ -561,7 +562,7 @@ export default function StaffPage() {
 
             {formError && (
               <div
-                className="mb-5 p-3.5 rounded-xl bg-danger border border-[#FCA5A5] text-[#991B1B] text-xs flex items-center space-x-2"
+                className="mb-5 p-3.5 rounded-xl bg-danger border border-[#FCA5A5] text-[#991B1B] text-xs flex items-center space-x-2 shrink-0"
                 role="alert"
                 data-testid="add-staff-error"
               >
@@ -570,7 +571,7 @@ export default function StaffPage() {
               </div>
             )}
 
-            <form onSubmit={handleAddStaffSubmit} noValidate className="space-y-6">
+            <form onSubmit={handleAddStaffSubmit} noValidate className="space-y-6 overflow-y-auto min-h-0 flex-1">
               <div>
                 <label htmlFor="staffEmail" className="block text-xs font-semibold text-primary uppercase tracking-wider mb-1.5">
                   Email Address <span className="text-red-500">*</span>
@@ -656,11 +657,11 @@ export default function StaffPage() {
               </div>
 
               {/* Buttons */}
-              <div className="flex items-center justify-end space-x-3 pt-4 border-t border-border">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3 pt-4 border-t border-border shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 border border-border rounded-lg text-xs font-medium text-secondary hover:text-primary hover:bg-background transition-colors"
+                  className="w-full sm:w-auto px-4 py-2 border border-border rounded-lg text-xs font-medium text-secondary hover:text-primary hover:bg-background transition-colors"
                 >
                   Cancel
                 </button>
@@ -668,7 +669,7 @@ export default function StaffPage() {
                   type="submit"
                   data-testid="submit-add-staff"
                   disabled={isSubmitting}
-                  className="px-5 py-2 rounded-lg bg-accent hover:bg-[#126b4a] text-white text-xs font-medium shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:opacity-50 flex items-center space-x-1.5"
+                  className="w-full sm:w-auto px-5 py-2 rounded-lg bg-accent hover:bg-[#126b4a] text-white text-xs font-medium shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:opacity-50 flex items-center justify-center space-x-1.5"
                 >
                   {isSubmitting ? (
                     <>
@@ -693,8 +694,8 @@ export default function StaffPage() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-surface rounded-2xl border border-border shadow-xl max-w-2xl w-full p-6 sm:p-8">
-            <div className="flex items-center justify-between pb-4 border-b border-border mb-6">
+          <div className="bg-surface rounded-2xl border border-border shadow-xl max-w-2xl w-full p-4 sm:p-6 md:p-8 max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex shrink-0 items-center justify-between pb-4 border-b border-border mb-6">
               <div className="flex items-center space-x-2.5">
                 <div className="w-8 h-8 rounded-lg bg-softGreen text-accent flex items-center justify-center">
                   <ShieldCheck className="w-4 h-4" />
@@ -717,7 +718,7 @@ export default function StaffPage() {
 
             {formError && (
               <div
-                className="mb-5 p-3.5 rounded-xl bg-danger border border-[#FCA5A5] text-[#991B1B] text-xs flex items-center space-x-2"
+                className="mb-5 p-3.5 rounded-xl bg-danger border border-[#FCA5A5] text-[#991B1B] text-xs flex items-center space-x-2 shrink-0"
                 role="alert"
                 data-testid="edit-staff-error"
               >
@@ -726,7 +727,7 @@ export default function StaffPage() {
               </div>
             )}
 
-            <form onSubmit={handleUpdatePermissionsSubmit} noValidate className="space-y-6">
+            <form onSubmit={handleUpdatePermissionsSubmit} noValidate className="space-y-6 overflow-y-auto min-h-0 flex-1">
               <div className="space-y-4 max-h-96 overflow-y-auto pr-1">
                 {PERMISSION_MODULES.map((mod) => {
                   const allChecked = mod.permissions.every(
@@ -781,11 +782,11 @@ export default function StaffPage() {
               </div>
 
               {/* Buttons */}
-              <div className="flex items-center justify-end space-x-3 pt-4 border-t border-border">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3 pt-4 border-t border-border shrink-0">
                 <button
                   type="button"
                   onClick={() => setEditingStaff(null)}
-                  className="px-4 py-2 border border-border rounded-lg text-xs font-medium text-secondary hover:text-primary hover:bg-background transition-colors"
+                  className="w-full sm:w-auto px-4 py-2 border border-border rounded-lg text-xs font-medium text-secondary hover:text-primary hover:bg-background transition-colors"
                 >
                   Cancel
                 </button>
@@ -793,7 +794,7 @@ export default function StaffPage() {
                   type="submit"
                   data-testid="submit-update-permissions"
                   disabled={isSubmitting}
-                  className="px-5 py-2 rounded-lg bg-accent hover:bg-[#126b4a] text-white text-xs font-medium shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:opacity-50 flex items-center space-x-1.5"
+                  className="w-full sm:w-auto px-5 py-2 rounded-lg bg-accent hover:bg-[#126b4a] text-white text-xs font-medium shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:opacity-50 flex items-center justify-center space-x-1.5"
                 >
                   {isSubmitting ? (
                     <>
@@ -837,11 +838,11 @@ export default function StaffPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-center space-x-3">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setDeletingStaff(null)}
-                className="px-4 py-2 border border-border rounded-lg text-xs font-medium text-secondary hover:text-primary hover:bg-background transition-colors"
+                className="w-full sm:w-auto px-4 py-2 border border-border rounded-lg text-xs font-medium text-secondary hover:text-primary hover:bg-background transition-colors"
               >
                 Cancel
               </button>
@@ -850,7 +851,7 @@ export default function StaffPage() {
                 data-testid="confirm-remove-staff"
                 onClick={handleRemoveStaffConfirm}
                 disabled={isSubmitting}
-                className="px-5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 flex items-center space-x-1.5"
+                className="w-full sm:w-auto px-5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 flex items-center justify-center space-x-1.5"
               >
                 {isSubmitting ? (
                   <>

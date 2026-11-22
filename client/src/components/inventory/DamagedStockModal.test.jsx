@@ -64,6 +64,41 @@ describe('DamagedStockModal Idempotency and Behavior', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('wraps long product and batch values in the damaged-stock confirmation', () => {
+    const longProductName = 'UnusuallyLongProductName'.repeat(8);
+    const longBatchReference = 'BATCHREFERENCE'.repeat(10);
+    renderModal({
+      products: [{
+        ...mockProducts[0],
+        name: longProductName,
+        batches: [{
+          id: 'batch-long',
+          batch_reference: longBatchReference,
+          current_available_quantity: 20,
+        }],
+      }],
+    });
+
+    fireEvent.change(screen.getByTestId('damaged-product-select'), {
+      target: { value: 'prod-1' },
+    });
+    fireEvent.change(screen.getByTestId('damaged-batch-select'), {
+      target: { value: 'batch-long' },
+    });
+    fireEvent.change(screen.getByTestId('damaged-quantity-input'), {
+      target: { value: '2' },
+    });
+    fireEvent.change(screen.getByTestId('damaged-reason-input'), {
+      target: { value: 'Damaged in transit' },
+    });
+    fireEvent.click(screen.getByTestId('submit-damaged-stock'));
+
+    const productValues = screen.getAllByText(longProductName);
+    expect(productValues.some((node) => node.classList.contains('break-words'))).toBe(true);
+    expect(screen.getByText(longBatchReference)).toHaveClass('break-all');
+    expect(screen.getByRole('dialog').firstElementChild).toHaveClass('max-h-[90vh]');
+  });
+
   it('validates product, positive quantity, available stock limits, and reason (requirement 13)', () => {
     renderModal();
 

@@ -280,17 +280,17 @@ export default function ReceiveStockModal({
           </div>
         </div>
         <div className="bg-white rounded-lg border border-amber-200 p-3 space-y-1">
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <span className="text-secondary font-medium">Product:</span>
-            <span className="font-semibold">{productName}</span>
+            <span className="min-w-0 break-words text-right font-semibold">{productName}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-secondary font-medium">Quantity:</span>
             <span className="font-semibold">{p?.quantity_change}</span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <span className="text-secondary font-medium">Batch:</span>
-            <span className="font-semibold">{p?.batch_reference}</span>
+            <span className="min-w-0 break-all text-right font-semibold">{p?.batch_reference}</span>
           </div>
           {p?.unit_cost !== null && p?.unit_cost !== undefined && (
             <div className="flex justify-between">
@@ -311,14 +311,14 @@ export default function ReceiveStockModal({
             </div>
           )}
           {p?.reason && (
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-2">
               <span className="text-secondary font-medium">Reason:</span>
-              <span className="italic">{p.reason}</span>
+              <span className="min-w-0 break-words text-right italic">{p.reason}</span>
             </div>
           )}
-          <div className="flex justify-between">
+          <div className="flex flex-wrap justify-between gap-2">
             <span className="text-secondary font-medium">Idempotency key:</span>
-            <span className="font-mono text-xs text-secondary">{pendingOp.key}</span>
+            <span className="min-w-0 break-all text-right font-mono text-xs text-secondary">{pendingOp.key}</span>
           </div>
         </div>
         {blockedByPending && (
@@ -349,9 +349,9 @@ export default function ReceiveStockModal({
       aria-modal="true"
       aria-labelledby="receive-stock-title"
     >
-      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-lg overflow-hidden my-8">
+      <div className="bg-surface rounded-2xl border border-border shadow-xl w-full max-w-lg overflow-hidden my-8 max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+        <div className="flex shrink-0 items-center justify-between px-6 py-4 border-b border-border">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-softGreen text-accent flex items-center justify-center">
               <PackagePlus className="w-4 h-4" />
@@ -372,7 +372,7 @@ export default function ReceiveStockModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto min-h-0 flex-1">
           {/* Pending-op recovery banner (shown when an unresolved op exists) */}
           {pendingOp && renderPendingBanner()}
 
@@ -558,19 +558,19 @@ export default function ReceiveStockModal({
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3 pt-3 border-t border-border shrink-0">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-medium rounded-xl border border-border text-primary hover:bg-background transition-colors disabled:opacity-50"
+              className="w-full sm:w-auto px-4 py-2 text-xs font-medium rounded-xl border border-border text-primary hover:bg-background transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-medium rounded-xl bg-accent text-white hover:bg-accent/95 shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
+              className="w-full sm:w-auto px-4 py-2 text-xs font-medium rounded-xl bg-accent text-white hover:bg-accent/95 shadow-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
               data-testid="submit-receive-stock"
             >
               {isSubmitting ? (

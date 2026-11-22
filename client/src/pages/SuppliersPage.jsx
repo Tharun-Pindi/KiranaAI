@@ -155,20 +155,21 @@ export default function SuppliersPage() {
 
   return (
     <div className="p-4 bg-background min-h-screen">
-      {/* Header with Add Supplier (permission gated) and Refresh */}
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-semibold text-primary">Suppliers</h1>
-        <div className="flex gap-2">
-          {hasPermission('suppliers', 'manage') && (
-            <button onClick={() => setIsModalOpen(true)} className="px-4 py-2 bg-primary text-white rounded hover:bg-primary-dark transition">
-              Add Supplier
+      <div className="max-w-7xl mx-auto space-y-4">
+        {/* Header with Add Supplier (permission gated) and Refresh */}
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="min-w-0 break-words text-2xl font-semibold text-primary">Suppliers</h1>
+          <div className="flex flex-wrap gap-2 sm:justify-end">
+            {hasPermission('suppliers', 'manage') && (
+              <button onClick={() => setIsModalOpen(true)} className="min-h-11 whitespace-nowrap rounded bg-primary px-4 py-2 text-white transition hover:bg-primary-dark">
+                Add Supplier
+              </button>
+            )}
+            <button onClick={fetchSuppliers} className="min-h-11 whitespace-nowrap rounded bg-primary px-4 py-2 text-white transition hover:bg-primary-dark" disabled={loading}>
+              Refresh
             </button>
-          )}
-          <button onClick={fetchSuppliers} className="px-4 py-2 bg-primary text-white rounded hover:bg-primary-dark transition" disabled={loading}>
-            Refresh
-          </button>
+          </div>
         </div>
-      </div>
 
       {/* Success / error messages for creation / update */}
       {successMessage && <p className="text-center py-2 text-green-600">{successMessage}</p>}
@@ -184,7 +185,7 @@ export default function SuppliersPage() {
       {/* Supplier table */}
       {!loading && !error && activeSuppliers.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="min-w-full table-auto border border-border">
+          <table className="min-w-[56rem] table-auto border border-border">
             <thead className="bg-gray-100">
               <tr>
                 <th className="px-4 py-2 text-left">Name</th>
@@ -198,10 +199,18 @@ export default function SuppliersPage() {
             <tbody>
               {activeSuppliers.map((s) => (
                 <tr key={s.id} className="border-t border-border">
-                  <td className="px-4 py-2">{s.name}</td>
-                  <td className="px-4 py-2">{s.contact_person}</td>
-                  <td className="px-4 py-2">{s.email}</td>
-                  <td className="px-4 py-2">{s.phone}</td>
+                  <td className="px-4 py-2">
+                    <span className="block min-w-0 break-words">{s.name}</span>
+                  </td>
+                  <td className="px-4 py-2">
+                    <span className="block min-w-0 break-words">{s.contact_person}</span>
+                  </td>
+                  <td className="px-4 py-2">
+                    <span className="block min-w-0 break-all">{s.email}</span>
+                  </td>
+                  <td className="px-4 py-2">
+                    <span className="block min-w-0 break-all">{s.phone}</span>
+                  </td>
                   <td className="px-4 py-2">
                     {s.is_active ? (
                       <span className="text-green-600">Active</span>
@@ -265,9 +274,9 @@ export default function SuppliersPage() {
             <h2 id="delete-supplier-title" className="text-xl font-semibold text-primary">Delete Supplier?</h2>
             <p className="mt-3 text-gray-700">Are you sure you want to archive <strong>{deleteModalSupplier.name}</strong>?</p>
             <p className="mt-2 text-sm text-gray-500">This supplier will be archived and removed from the active suppliers list. Existing records will be preserved.</p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={() => setDeleteModalSupplier(null)} disabled={deleting} className="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 disabled:opacity-50">Cancel</button>
-              <button type="button" onClick={handleSupplierDelete} disabled={deleting} className="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">{deleting ? "Archiving..." : "Delete Supplier"}</button>
+            <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
+              <button type="button" onClick={() => setDeleteModalSupplier(null)} disabled={deleting} className="w-full sm:w-auto rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 disabled:opacity-50">Cancel</button>
+              <button type="button" onClick={handleSupplierDelete} disabled={deleting} className="w-full sm:w-auto rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">{deleting ? "Archiving..." : "Delete Supplier"}</button>
             </div>
           </div>
         </div>
@@ -290,6 +299,7 @@ export default function SuppliersPage() {
         isOwner={isOwner}
         canManage={hasPermission('suppliers', 'manage')}
       />
+      </div>
     </div>
   );
 }

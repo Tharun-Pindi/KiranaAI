@@ -293,23 +293,27 @@ export default function ProductsPage() {
 
   return (
     <div className="p-4 bg-background min-h-screen">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4">
-        <h1 className="text-2xl font-semibold text-primary mb-2 sm:mb-0">Products</h1>
-        <div className="flex space-x-2">
-          <input
-            type="text"
-            placeholder="Search by name, SKU or barcode"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="rounded border border-border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent"
-          />
-          {canManage && (
-            <button className="px-4 py-2 bg-accent text-white rounded hover:bg-accent/90 transition" onClick={handleAddClick}>
-              Add Product
-            </button>
-          )}
+      <div className="max-w-7xl mx-auto space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <h1 className="text-2xl font-semibold text-primary min-w-0 break-words">Products</h1>
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <input
+              type="text"
+              placeholder="Search by name, SKU or barcode"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full sm:w-64 md:w-80 rounded border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent min-w-0"
+            />
+            {canManage && (
+              <button
+                className="w-full sm:w-auto shrink-0 px-4 py-2 bg-accent text-white rounded hover:bg-accent/90 transition text-sm font-medium whitespace-nowrap"
+                onClick={handleAddClick}
+              >
+                Add Product
+              </button>
+            )}
+          </div>
         </div>
-      </div>
 
       {loading && <div className="text-center py-4 text-primary">Loading products…</div>}
       {error && <div className="text-center py-4 text-red-600">{error}</div>}
@@ -321,12 +325,22 @@ export default function ProductsPage() {
 
       {/* Add Product Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
-          <div className="bg-surface p-6 rounded-lg w-full max-w-md">
-            <h2 className="text-xl font-semibold mb-4">{editMode ? "Edit Product" : "Add Product"}</h2>
-            {successMessage && <div className="text-green-600 mb-2">{successMessage}</div>}
-            <form onSubmit={handleSubmit}>
-              <div className="grid grid-cols-2 gap-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black bg-opacity-50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="product-modal-title"
+        >
+          <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-lg bg-surface">
+            <div className="shrink-0 border-b border-border p-4 sm:p-6">
+              <h2 id="product-modal-title" className="break-words text-xl font-semibold">
+                {editMode ? "Edit Product" : "Add Product"}
+              </h2>
+            </div>
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-4 sm:p-6">
+                {successMessage && <div className="mb-2 text-green-600">{successMessage}</div>}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {isOwner && (
                   <div>
                     <label className="block text-sm font-medium mb-1" htmlFor="purchase_cost">Purchase Cost</label>
@@ -413,7 +427,7 @@ export default function ProductsPage() {
                     </div>
                   )}
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label className="block text-sm font-medium mb-1">Description</label>
                   <textarea
                     name="description"
@@ -458,19 +472,20 @@ export default function ProductsPage() {
                   />
                   {formErrors.min_stock_level && <p className="text-red-600 text-xs">{formErrors.min_stock_level}</p>}
                 </div>
+                </div>
               </div>
-              <div className="flex justify-end space-x-2 mt-4">
+              <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-surface p-4 sm:flex-row sm:justify-end sm:p-6">
                 <button
                   type="button"
                   onClick={() => { setShowAddModal(false); setFormErrors({}); setSuccessMessage(""); }}
-                  className="px-3 py-1 bg-gray-200 rounded"
+                  className="w-full rounded bg-gray-200 px-3 py-2 sm:w-auto"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitLoading}
-                  className="px-3 py-1 bg-accent text-white rounded"
+                  className="w-full rounded bg-accent px-3 py-2 text-white sm:w-auto"
                 >
                   {submitLoading ? "Saving…" : "Save"}
                 </button>
@@ -508,12 +523,12 @@ export default function ProductsPage() {
             {archiveError && (
               <p className="mt-3 text-sm text-red-600">{archiveError}</p>
             )}
-            <div className="mt-6 flex justify-end gap-3">
+            <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={handleCloseArchiveModal}
                 disabled={archiveLoading}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                className="w-full sm:w-auto rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -521,7 +536,7 @@ export default function ProductsPage() {
                 type="button"
                 onClick={handleConfirmArchive}
                 disabled={archiveLoading}
-                className="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full sm:w-auto rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {archiveLoading ? "Archiving…" : "Archive Product"}
               </button>
@@ -533,7 +548,7 @@ export default function ProductsPage() {
       <div className="overflow-x-auto">
         {!loading && (!error || products.length > 0) && (
           filtered.length > 0 ? (
-            <table className="min-w-full bg-surface border border-border rounded-lg">
+            <table className="min-w-[64rem] table-auto bg-surface border border-border rounded-lg">
               <thead>
                 <tr className="bg-surface">
                   <th className="px-4 py-2 text-left text-secondary font-medium">Name</th>
@@ -550,10 +565,10 @@ export default function ProductsPage() {
               <tbody>
                 {filtered.map((product) => (
                   <tr key={product.id} className="border-t border-border">
-                    <td className="px-4 py-2">{product.name}</td>
-                    <td className="px-4 py-2">{product.sku}</td>
-                    <td className="px-4 py-2">{product.barcode}</td>
-                    <td className="px-4 py-2">
+                    <td className="px-4 py-2 break-words">{product.name}</td>
+                    <td className="px-4 py-2 break-all">{product.sku}</td>
+                    <td className="px-4 py-2 break-all">{product.barcode}</td>
+                    <td className="px-4 py-2 break-words">
                       {categories.find((c) => c.id === product.category_id)?.name || product.category_id || "—"}
                     </td>
                     <td className="px-4 py-2">{product.unit}</td>
@@ -578,6 +593,7 @@ export default function ProductsPage() {
             <div className="text-center py-8 text-secondary">No products found</div>
           )
         )}
+      </div>
       </div>
     </div>
   );

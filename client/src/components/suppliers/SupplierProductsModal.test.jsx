@@ -78,9 +78,56 @@ describe("SupplierProductsModal", () => {
     );
 
     // Wait for data to load
-    await waitFor(() => screen.getByText("Product One (SKU SKU1)"));
-    // The product column uses resolved product name and SKU
-    expect(screen.getByText("Product One (SKU SKU1)")).toBeInTheDocument();
+    await waitFor(() => screen.getByText("Product One"));
+    expect(screen.getByText("Product One")).toHaveClass("break-words");
+    expect(screen.getByText("SKU: SKU1")).toHaveClass("break-all", "text-xs");
+  });
+
+  test("contains long supplier and product values in the scrollable modal", async () => {
+    const longSupplierName = "SupplierName".repeat(12);
+    const longProductName = "ProductName".repeat(12);
+    const longSku = "SKU".repeat(24);
+    apiClient.get.mockResolvedValueOnce({
+      data: {
+        data: [{
+          id: "assoc-long",
+          product_id: "prod-long",
+          supplier_sku: longSku,
+          is_preferred: false,
+        }],
+      },
+    });
+    apiClient.get.mockResolvedValueOnce({
+      data: {
+        data: [{ id: "prod-long", name: longProductName, sku: longSku }],
+      },
+    });
+
+    render(
+      <SupplierProductsModal
+        isOpen={true}
+        onClose={() => {}}
+        supplier={{ id: "supplier-long", name: longSupplierName }}
+        shopId={mockShopId}
+        canManage={false}
+      />
+    );
+
+    const title = screen.getByRole("heading", {
+      name: `${longSupplierName} – Product Associations`,
+    });
+    expect(title).toHaveClass("break-words");
+    expect(await screen.findByText(longProductName)).toHaveClass("break-words");
+    expect(screen.getByText(`SKU: ${longSku}`)).toHaveClass("break-all", "text-xs");
+    expect(screen.getByText(longSku)).toHaveClass("break-all");
+
+    const dialog = screen.getByRole("dialog");
+    const modal = dialog.firstElementChild;
+    expect(modal).toHaveClass("max-h-[90vh]", "flex-col");
+    expect(modal.lastElementChild).toHaveClass("overflow-y-auto");
+    const table = screen.getByRole("table");
+    expect(table).toHaveClass("min-w-[48rem]");
+    expect(table.closest(".overflow-x-auto")).toContainElement(table);
   });
 
   test("displays supplier SKU, cost, lead time and preferred flag", async () => {
@@ -123,7 +170,7 @@ describe("SupplierProductsModal", () => {
       />
     );
 
-    await waitFor(() => screen.getByText("Product One (SKU SKU1)"));
+    await waitFor(() => screen.getByText("Product One"));
     expect(screen.queryByText("Last Purchase Cost")).not.toBeInTheDocument();
     expect(screen.queryByText("10.5")).not.toBeInTheDocument();
     expect(screen.queryByText("Last Purchase Cost (optional)")).not.toBeInTheDocument();
@@ -340,7 +387,7 @@ describe("SupplierProductsModal", () => {
       />
     );
 
-    await waitFor(() => screen.getByText("Product One (SKU SKU1)"));
+    await waitFor(() => screen.getByText("Product One"));
     expect(screen.queryByLabelText(/Product \*/i)).not.toBeInTheDocument();
   });
 

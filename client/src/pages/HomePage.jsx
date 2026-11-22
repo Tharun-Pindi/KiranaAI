@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.jsx';
+import ResponsiveNavigation from '../components/ResponsiveNavigation.jsx';
 
 export default function HomePage() {
   const { user, signOut } = useAuth();
@@ -56,6 +57,18 @@ export default function HomePage() {
       setIsSigningOut(false);
     }
   };
+
+  const navigationItems = [
+    ...(canAccessInventory ? [{ to: '/inventory', label: 'Inventory' }] : []),
+    ...(canAccessProducts ? [{ to: '/products', label: 'Products' }] : []),
+    ...(canAccessSuppliers ? [{ to: '/suppliers', label: 'Suppliers' }] : []),
+    ...(canAccessPurchases ? [{ to: '/purchases', label: 'Purchases' }] : []),
+    ...(canAccessSales ? [{ to: '/sales', label: 'Sales' }] : []),
+    ...(isOwner
+      ? [{ to: '/staff', label: 'Staff', testId: 'nav-staff-link' }]
+      : []),
+    ...(isOwner ? [{ to: '/onboarding', label: '+ New Shop' }] : []),
+  ];
 
   const operationalModules = [
     {
@@ -141,76 +154,24 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-center space-x-3">
-            {canAccessInventory && (
-              <Link
-                to="/inventory"
-                className="hidden sm:inline-flex items-center px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-              >
-                Inventory
-              </Link>
-            )}
-            {canAccessProducts && (
-              <Link
-                to="/products"
-                className="hidden sm:inline-flex items-center px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-              >
-                Products
-              </Link>
-            )}
-            {canAccessSuppliers && (
-              <Link
-                to="/suppliers"
-                className="hidden sm:inline-flex items-center px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-              >
-                Suppliers
-              </Link>
-            )}
-            {canAccessPurchases && (
-              <Link
-                to="/purchases"
-                className="hidden sm:inline-flex items-center px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-              >
-                Purchases
-              </Link>
-            )}
-            {canAccessSales && (
-              <Link
-                to="/sales"
-                className="hidden sm:inline-flex items-center px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-              >
-                Sales
-              </Link>
-            )}
-            {isOwner && (
-              <Link
-                to="/staff"
-                data-testid="nav-staff-link"
-                className="hidden sm:inline-flex items-center px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-              >
-                Staff
-              </Link>
-            )}
-            {isOwner && (
-              <Link
-                to="/onboarding"
-                className="hidden sm:inline-flex items-center px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
-              >
-                + New Shop
-              </Link>
-            )}
-            <span className="hidden md:inline-block text-xs font-medium text-secondary truncate max-w-xs">
-              {user?.email}
-            </span>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              disabled={isSigningOut}
-              className="inline-flex items-center px-3.5 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 transition-colors disabled:opacity-50"
-            >
-              {isSigningOut ? 'Signing out...' : 'Sign Out'}
-            </button>
-          </div>
+          <ResponsiveNavigation
+            items={navigationItems}
+            trailing={
+              <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-1.5 lg:gap-2 shrink-0">
+                <span className="hidden xl:inline-block text-xs font-medium text-secondary truncate max-w-[180px] xl:max-w-xs">
+                  {user?.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={isSigningOut}
+                  className="inline-flex w-full items-center justify-center whitespace-nowrap px-3.5 py-2.5 border border-border text-sm font-medium rounded-lg text-primary bg-white hover:bg-background focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 transition-colors disabled:opacity-50 md:w-auto md:px-2.5 md:py-1 lg:px-3 lg:py-1.5 md:text-xs"
+                >
+                  {isSigningOut ? 'Signing out...' : 'Sign Out'}
+                </button>
+              </div>
+            }
+          />
         </div>
       </header>
 
@@ -228,7 +189,7 @@ export default function HomePage() {
         {/* Active Store Overview Banner */}
         <div className="bg-surface rounded-2xl border border-border p-6 sm:p-8 shadow-xs">
           <div className="flex items-start justify-between flex-wrap gap-4 pb-6 border-b border-border">
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-accent uppercase tracking-wider">
                   Active Store
@@ -238,10 +199,10 @@ export default function HomePage() {
                   Role: {userRole}
                 </span>
               </div>
-              <h1 className="text-2xl font-bold text-primary mt-1" data-testid="shop-name">
+              <h1 className="text-2xl font-bold text-primary mt-1 break-words" data-testid="shop-name">
                 {currentShop?.name || 'Kirana Shop'}
               </h1>
-              <p className="text-sm text-secondary mt-1">
+              <p className="text-sm text-secondary mt-1 break-words">
                 {isOwner
                   ? 'Shop Owner — Full administrative access to store operations, inventory, and team management.'
                   : `Staff Operator Terminal — Assigned to ${currentShop?.name || 'this shop'}.`}
