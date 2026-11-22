@@ -4,14 +4,17 @@
 import { ApiError } from '../errors/ApiError.js';
 
 // ---------------------------------------------------------------------------
-// Staff‑safe column list – all product fields except `purchase_cost`
+// Staff‑safe column list – all product fields except `purchase_cost` and `purchase_cost_configured`
 // ---------------------------------------------------------------------------
 const STAFF_SAFE_COLUMNS =
   'id, shop_id, category_id, name, description, sku, barcode, unit, selling_price, min_stock_level, image_url, is_archived, archived_at, created_at, updated_at';
 
+const OWNER_COLUMNS =
+  'id, shop_id, category_id, name, description, sku, barcode, unit, selling_price, purchase_cost, purchase_cost_configured, min_stock_level, image_url, is_archived, archived_at, created_at, updated_at';
+
 /**
  * Helper that returns the column selection string based on access role.
- * Returns "*" for owners and the explicit safe list for staff.
+ * Returns OWNER_COLUMNS for owners and the explicit safe list for staff.
  */
 function getSelectColumns(role) {
   return role === 'owner' ? '*' : STAFF_SAFE_COLUMNS;

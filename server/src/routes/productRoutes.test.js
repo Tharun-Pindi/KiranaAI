@@ -218,7 +218,7 @@ describe('product API integration', () => {
       .send(updates);
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ success: true, data: updated });
-    expect(productService.updateProduct).toHaveBeenCalledWith(expect.any(Object), shopId, productId, updates, 'owner');
+    expect(productService.updateProduct).toHaveBeenCalledWith(expect.any(Object), shopId, productId, { ...updates, purchase_cost_configured: true }, 'owner');
   });
 
   // New test: Staff PATCH with purchase_cost forbidden

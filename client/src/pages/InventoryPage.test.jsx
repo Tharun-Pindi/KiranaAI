@@ -25,6 +25,7 @@ describe('InventoryPage and Stock Components', () => {
 
   const mockShopContext = {
     currentShop: { id: shopId, name: 'Ganesh Kirana Store', owner_id: 'owner-1' },
+    currentMembership: { role: 'owner' },
     hasPermission: vi.fn(() => true),
     loadingShops: false,
   };
@@ -197,13 +198,21 @@ describe('InventoryPage and Stock Components', () => {
     batchesError = null,
     movementsError = null,
   } = {}) {
-    if (productsError) {
-      vi.spyOn(apiClient, 'get').mockRejectedValueOnce(productsError);
-    } else {
-      vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
-        data: { success: true, data: products },
-      });
-    }
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+      if (url.startsWith('/products')) {
+        if (productsError) throw productsError;
+        return { data: { success: true, data: products } };
+      }
+      if (url.startsWith('/inventory/batches')) {
+        if (batchesError) throw batchesError;
+        return { data: { success: true, data: batches } };
+      }
+      if (url.startsWith('/inventory/movements')) {
+        if (movementsError) throw movementsError;
+        return { data: { success: true, data: movements } };
+      }
+      return { data: { success: true, data: [] } };
+    });
 
     const selectBatchQuery = {
       eq: vi.fn().mockImplementation(async () => {

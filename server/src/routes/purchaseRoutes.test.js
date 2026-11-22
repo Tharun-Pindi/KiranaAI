@@ -15,6 +15,7 @@ function createQueryMock(resolveData) {
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
+    in: vi.fn(() => query),
     order: vi.fn(() => query),
     maybeSingle: vi.fn(async () => resolveData),
   };
@@ -223,18 +224,50 @@ describe('Purchase Order Creation (POST /api/v1/purchases)', () => {
       authenticatedUserId: staffId,
       shopOwnerId: ownerId,
       member: { role: 'staff', permissions: { purchases: { create: true } } },
+      tableData: {
+        products: [
+          {
+            id: productId,
+            shop_id: shopId,
+            purchase_cost: 25.5,
+            purchase_cost_configured: true,
+          },
+        ],
+      },
       rpcHandler: rpcMock,
     });
+
+    const staffPayload = {
+      shop_id: shopId,
+      supplier_id: supplierId,
+      purchase_order_number: 'PO-2026-001',
+      items: [
+        {
+          product_id: productId,
+          ordered_quantity: 10,
+        },
+      ],
+      notes: 'First test order',
+    };
 
     const res = await request(app)
       .post('/api/v1/purchases')
       .set('Authorization', 'Bearer verified-token')
-      .send(validCreatePayload);
+      .send(staffPayload);
 
     expect(res.status).toBe(201);
     expect(rpcMock).toHaveBeenCalledWith(
       'create_purchase_order',
-      expect.objectContaining({ p_actor_user_id: staffId }),
+      expect.objectContaining({
+        p_actor_user_id: staffId,
+        p_items: [
+          {
+            product_id: productId,
+            ordered_quantity: 10,
+            unit_cost: 25.5,
+          },
+        ],
+      }),
     );
   });
 
@@ -300,6 +333,278 @@ describe('Purchase Order Creation (POST /api/v1/purchases)', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('resource_not_found');
+  });
+
+  it('rejects owner creation missing unit_cost with 400 and unit_cost_missing', async () => {
+    const { app } = createTestApp({
+      authenticatedUserId: ownerId,
+      shopOwnerId: ownerId,
+    });
+
+    const payload = {
+      ...validCreatePayload,
+      items: [
+        {
+          product_id: productId,
+          ordered_quantity: 10,
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', 'Bearer verified-token')
+      .send(payload);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('unit_cost_missing');
+  });
+
+  it('rejects owner creation with null unit_cost with 400 and unit_cost_missing', async () => {
+    const { app } = createTestApp({
+      authenticatedUserId: ownerId,
+      shopOwnerId: ownerId,
+    });
+
+    const payload = {
+      ...validCreatePayload,
+      items: [
+        {
+          product_id: productId,
+          ordered_quantity: 10,
+          unit_cost: null,
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', 'Bearer verified-token')
+      .send(payload);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('unit_cost_missing');
+  });
+
+  it('rejects staff creation supplying unit_cost with 403 and unit_cost_forbidden', async () => {
+    const { app } = createTestApp({
+      authenticatedUserId: staffId,
+      shopOwnerId: ownerId,
+      member: { role: 'staff', permissions: { purchases: { create: true } } },
+    });
+
+    const payload = {
+      ...validCreatePayload,
+      items: [
+        {
+          product_id: productId,
+          ordered_quantity: 10,
+          unit_cost: 25.5,
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', 'Bearer verified-token')
+      .send(payload);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('unit_cost_forbidden');
+  });
+
+  it('rejects staff creation supplying null unit_cost with 403 and unit_cost_forbidden', async () => {
+    const { app } = createTestApp({
+      authenticatedUserId: staffId,
+      shopOwnerId: ownerId,
+      member: { role: 'staff', permissions: { purchases: { create: true } } },
+    });
+
+    const payload = {
+      ...validCreatePayload,
+      items: [
+        {
+          product_id: productId,
+          ordered_quantity: 10,
+          unit_cost: null,
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', 'Bearer verified-token')
+      .send(payload);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('unit_cost_forbidden');
+  });
+
+  it('rejects staff creation supplying line_total with 403 and line_total_forbidden', async () => {
+    const { app } = createTestApp({
+      authenticatedUserId: staffId,
+      shopOwnerId: ownerId,
+      member: { role: 'staff', permissions: { purchases: { create: true } } },
+    });
+
+    const payload = {
+      ...validCreatePayload,
+      items: [
+        {
+          product_id: productId,
+          ordered_quantity: 10,
+          line_total: 255.0,
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', 'Bearer verified-token')
+      .send(payload);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('line_total_forbidden');
+  });
+
+  it('rejects staff creation supplying null line_total with 403 and line_total_forbidden', async () => {
+    const { app } = createTestApp({
+      authenticatedUserId: staffId,
+      shopOwnerId: ownerId,
+      member: { role: 'staff', permissions: { purchases: { create: true } } },
+    });
+
+    const payload = {
+      ...validCreatePayload,
+      items: [
+        {
+          product_id: productId,
+          ordered_quantity: 10,
+          line_total: null,
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', 'Bearer verified-token')
+      .send(payload);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('line_total_forbidden');
+  });
+
+  it('rejects staff creation when product purchase cost is unconfigured with 409', async () => {
+    const { app } = createTestApp({
+      authenticatedUserId: staffId,
+      shopOwnerId: ownerId,
+      member: { role: 'staff', permissions: { purchases: { create: true } } },
+      tableData: {
+        products: [
+          {
+            id: productId,
+            shop_id: shopId,
+            purchase_cost: 0,
+            purchase_cost_configured: false,
+          },
+        ],
+      },
+    });
+
+    const payload = {
+      ...validCreatePayload,
+      items: [
+        {
+          product_id: productId,
+          ordered_quantity: 10,
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', 'Bearer verified-token')
+      .send(payload);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('product_cost_not_configured');
+  });
+
+  it('rejects staff creation when product is not found with 404', async () => {
+    const { app } = createTestApp({
+      authenticatedUserId: staffId,
+      shopOwnerId: ownerId,
+      member: { role: 'staff', permissions: { purchases: { create: true } } },
+      tableData: {
+        products: [],
+      },
+    });
+
+    const payload = {
+      ...validCreatePayload,
+      items: [
+        {
+          product_id: productId,
+          ordered_quantity: 10,
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', 'Bearer verified-token')
+      .send(payload);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('resource_not_found');
+  });
+
+  it('omits total_amount in staff purchase creation response', async () => {
+    const rpcMock = vi.fn(async () => ({
+      data: {
+        id: 'new-po-id',
+        purchase_order_number: 'PO-2026-001',
+        status: 'ordered',
+        total_amount: 255.0,
+      },
+      error: null,
+    }));
+
+    const { app } = createTestApp({
+      authenticatedUserId: staffId,
+      shopOwnerId: ownerId,
+      member: { role: 'staff', permissions: { purchases: { create: true } } },
+      tableData: {
+        products: [
+          {
+            id: productId,
+            shop_id: shopId,
+            purchase_cost: 25.5,
+            purchase_cost_configured: true,
+          },
+        ],
+      },
+      rpcHandler: rpcMock,
+    });
+
+    const payload = {
+      ...validCreatePayload,
+      items: [
+        {
+          product_id: productId,
+          ordered_quantity: 10,
+        },
+      ],
+    };
+
+    const res = await request(app)
+      .post('/api/v1/purchases')
+      .set('Authorization', 'Bearer verified-token')
+      .send(payload);
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.id).toBe('new-po-id');
+    expect(res.body.data.total_amount).toBeUndefined();
   });
 });
 
@@ -518,5 +823,43 @@ describe('Purchase Details (GET /api/v1/purchases/:purchaseId)', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('purchase_not_found');
+  });
+
+  it('staff view omits total_amount, unit_cost, and line_total', async () => {
+    const tableData = {
+      purchases: {
+        id: purchaseId,
+        shop_id: shopId,
+        purchase_order_number: 'PO-2026-001',
+        status: 'ordered',
+        supplier: { id: supplierId, name: 'Vendor Inc' },
+      },
+      purchase_items: [
+        {
+          id: purchaseItemId,
+          product_id: productId,
+          ordered_quantity: 10,
+          received_quantity: 0,
+        },
+      ],
+      purchase_receipts: [],
+    };
+
+    const { app } = createTestApp({
+      authenticatedUserId: staffId,
+      shopOwnerId: ownerId,
+      member: { role: 'staff', permissions: { purchases: { view: true } } },
+      tableData,
+    });
+
+    const res = await request(app)
+      .get(`/api/v1/purchases/${purchaseId}?shop_id=${shopId}`)
+      .set('Authorization', 'Bearer verified-token');
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.total_amount).toBeUndefined();
+    expect(res.body.data.items[0].unit_cost).toBeUndefined();
+    expect(res.body.data.items[0].line_total).toBeUndefined();
   });
 });

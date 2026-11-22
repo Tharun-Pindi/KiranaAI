@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function LoginPage() {
-  const { signIn, isConfigured, error: authError } = useAuth();
+  const { signIn, isConfigured, resetPasswordForEmail, error: authError } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -13,6 +13,46 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Forgot password modal state
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotError, setForgotError] = useState(null);
+  const [forgotSuccess, setForgotSuccess] = useState(null);
+  const [isSendingForgot, setIsSendingForgot] = useState(false);
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setForgotError(null);
+    setForgotSuccess(null);
+
+    const trimmed = forgotEmail.trim();
+    if (!trimmed) {
+      setForgotError('Please enter your email address.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setForgotError('Please enter a valid email address.');
+      return;
+    }
+
+    setIsSendingForgot(true);
+    try {
+      if (resetPasswordForEmail) {
+        await resetPasswordForEmail(trimmed, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+      }
+      setForgotSuccess(
+        `If an account exists for ${trimmed}, a password reset link has been sent. Check your inbox.`
+      );
+    } catch (err) {
+      setForgotError(err?.message || 'Failed to send password reset email. Please try again.');
+    } finally {
+      setIsSendingForgot(false);
+    }
+  };
 
   const validateForm = () => {
     const newErrors = {};
@@ -212,6 +252,22 @@ export default function LoginPage() {
               )}
             </div>
 
+            <div className="flex items-center justify-end -mt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForgotModal(true);
+                  setForgotError(null);
+                  setForgotSuccess(null);
+                  setForgotEmail(email.trim());
+                }}
+                className="text-xs text-accent hover:underline font-medium focus:outline-none"
+                data-testid="forgot-password-link"
+              >
+                Forgot password?
+              </button>
+            </div>
+
             <button
               type="submit"
               disabled={isSubmitting || !isConfigured}
@@ -260,6 +316,89 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
+
+      {/* Forgot Password Modal */}
+      {showForgotModal && (
+        <div
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/40 flex items-center justify-center p-4"
+          data-testid="forgot-password-modal"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-surface rounded-2xl border border-border shadow-xl max-w-md w-full p-6 sm:p-8">
+            <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
+              <h3 className="text-lg font-bold text-primary">Reset Your Password</h3>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                className="text-secondary hover:text-primary text-xs font-semibold px-2 py-1 rounded"
+              >
+                Close
+              </button>
+            </div>
+
+            <p className="text-xs text-secondary mb-4 leading-relaxed">
+              Enter your account email address and we'll send you a link to reset your password.
+            </p>
+
+            {forgotError && (
+              <div
+                className="mb-4 p-3 rounded-xl bg-danger border border-[#FCA5A5] text-[#991B1B] text-xs"
+                role="alert"
+                data-testid="forgot-password-error"
+              >
+                {forgotError}
+              </div>
+            )}
+
+            {forgotSuccess && (
+              <div
+                className="mb-4 p-3 rounded-xl bg-softGreen border border-[#C5E8D6] text-accent text-xs font-medium"
+                role="status"
+                data-testid="forgot-password-success"
+              >
+                {forgotSuccess}
+              </div>
+            )}
+
+            <form onSubmit={handleForgotSubmit} noValidate className="space-y-4">
+              <div>
+                <label htmlFor="forgotEmail" className="block text-xs font-semibold text-primary uppercase tracking-wider mb-1">
+                  Email Address
+                </label>
+                <input
+                  id="forgotEmail"
+                  data-testid="forgot-email-input"
+                  type="email"
+                  required
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="you@kirana.store"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-border text-sm text-primary placeholder-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent"
+                />
+              </div>
+
+              <div className="flex items-center justify-end space-x-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowForgotModal(false)}
+                  className="px-4 py-2 border border-border rounded-lg text-xs font-medium text-secondary hover:text-primary hover:bg-background transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  data-testid="send-reset-link-btn"
+                  disabled={isSendingForgot}
+                  className="px-4 py-2 rounded-lg bg-accent hover:bg-[#126b4a] text-white text-xs font-medium shadow-sm transition-colors disabled:opacity-50"
+                >
+                  {isSendingForgot ? 'Sending...' : 'Send Reset Link'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

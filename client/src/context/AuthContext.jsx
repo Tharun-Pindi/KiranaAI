@@ -29,7 +29,12 @@ export function AuthProvider({ children }) {
     } = supabase.auth.onAuthStateChange((event, currentSession) => {
       if (!isMounted) return;
 
-      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+      if (
+        event === 'SIGNED_IN' ||
+        event === 'TOKEN_REFRESHED' ||
+        event === 'USER_UPDATED' ||
+        event === 'PASSWORD_RECOVERY'
+      ) {
         setSession(currentSession ?? null);
         setUser(currentSession?.user ?? null);
         setLoading(false);
@@ -155,6 +160,83 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const updatePassword = useCallback(async (newPassword) => {
+    if (!isSupabaseConfigured && import.meta.env.MODE !== 'test') {
+      validateSupabaseConfig();
+    }
+    setError(null);
+
+    const { data, error: updateError } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (updateError) {
+      throw updateError;
+    }
+
+    if (data?.user) {
+      setUser(data.user);
+    }
+
+    return data;
+  }, []);
+
+  const exchangeCodeForSession = useCallback(async (code) => {
+    if (!isSupabaseConfigured && import.meta.env.MODE !== 'test') {
+      validateSupabaseConfig();
+    }
+    setError(null);
+
+    const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+    if (exchangeError) {
+      throw exchangeError;
+    }
+
+    if (data?.session) {
+      setSession(data.session);
+      setUser(data.session.user ?? null);
+    }
+
+    return data;
+  }, []);
+
+  const resetPasswordForEmail = useCallback(async (email, options = {}) => {
+    if (!isSupabaseConfigured && import.meta.env.MODE !== 'test') {
+      validateSupabaseConfig();
+    }
+    setError(null);
+
+    const { data, error: resetError } = await supabase.auth.resetPasswordForEmail(email, options);
+    if (resetError) {
+      throw resetError;
+    }
+
+    return data;
+  }, []);
+
+  const setSessionDirect = useCallback(async ({ access_token, refresh_token }) => {
+    if (!isSupabaseConfigured && import.meta.env.MODE !== 'test') {
+      validateSupabaseConfig();
+    }
+    setError(null);
+
+    const { data, error: setSessionError } = await supabase.auth.setSession({
+      access_token,
+      refresh_token,
+    });
+
+    if (setSessionError) {
+      throw setSessionError;
+    }
+
+    if (data?.session) {
+      setSession(data.session);
+      setUser(data.session.user ?? null);
+    }
+
+    return data;
+  }, []);
+
   const value = useMemo(
     () => ({
       user,
@@ -164,9 +246,25 @@ export function AuthProvider({ children }) {
       signUp,
       signIn,
       signOut,
+      updatePassword,
+      exchangeCodeForSession,
+      resetPasswordForEmail,
+      setSessionDirect,
       isConfigured: isSupabaseConfigured,
     }),
-    [user, session, loading, error, signUp, signIn, signOut]
+    [
+      user,
+      session,
+      loading,
+      error,
+      signUp,
+      signIn,
+      signOut,
+      updatePassword,
+      exchangeCodeForSession,
+      resetPasswordForEmail,
+      setSessionDirect,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

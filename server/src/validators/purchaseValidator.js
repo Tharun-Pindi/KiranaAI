@@ -27,7 +27,10 @@ export const purchaseCreateSchema = z
               .refine(
                 (val) => Number.isFinite(val) && Number(val.toFixed(2)) === val,
                 { message: 'unit_cost supports at most 2 decimal places' },
-              ),
+              )
+              .nullable()
+              .optional(),
+            line_total: z.any().optional(),
           })
           .strict(),
       )

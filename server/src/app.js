@@ -29,16 +29,17 @@ export function createApp({
     res.json({ success: true, message: 'KiranaAI API is running' });
   });
 
-  app.use(
-    '/api/v1/shops',
-    createShopRouter({
-      authClient,
-      serviceClient,
-      supabaseUrl,
-      supabaseAnonKey,
-      getUserClient,
-    }),
-  );
+  const shopRouter = createShopRouter({
+    authClient,
+    serviceClient,
+    supabaseUrl,
+    supabaseAnonKey,
+    getUserClient,
+    clientUrl,
+  });
+
+  app.use('/api/v1/shops', shopRouter);
+  app.use('/api/shops', shopRouter);
 
   app.use(
     '/api/v1/categories',

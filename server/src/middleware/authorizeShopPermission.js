@@ -10,15 +10,23 @@ const movementPermissions = Object.freeze({
   stock_reconciliation: ['inventory', 'reconcile'],
 });
 
-export function authorizeShopPermission(serviceClient) {
+export function authorizeShopPermission(serviceClient, requiredPermission = null) {
   return async (req, res, next) => {
-    const { shop_id: shopId, movement_type: movementType } = req.body;
-    const permissionPath = movementPermissions[movementType];
+    const shopId = req.body?.shop_id || req.query?.shop_id;
+    if (!shopId) {
+      return next(new ApiError(400, 'invalid_request', 'shop_id is required'));
+    }
 
-    if (!permissionPath) {
-      return next(
-        new ApiError(400, 'invalid_movement_type', 'Unsupported stock movement'),
-      );
+    let permissionPath = null;
+    if (requiredPermission) {
+      permissionPath = Array.isArray(requiredPermission) ? requiredPermission : ['inventory', requiredPermission];
+    } else if (req.body?.movement_type) {
+      permissionPath = movementPermissions[req.body.movement_type];
+      if (!permissionPath) {
+        return next(
+          new ApiError(400, 'invalid_movement_type', 'Unsupported stock movement'),
+        );
+      }
     }
 
     let shopResult;
@@ -76,15 +84,17 @@ export function authorizeShopPermission(serviceClient) {
       );
     }
 
-    const [moduleName, permissionName] = permissionPath;
-    if (membership.permissions?.[moduleName]?.[permissionName] !== true) {
-      return next(
-        new ApiError(
-          403,
-          'forbidden',
-          'You do not have permission for this stock movement',
-        ),
-      );
+    if (permissionPath) {
+      const [moduleName, permissionName] = permissionPath;
+      if (membership.permissions?.[moduleName]?.[permissionName] !== true) {
+        return next(
+          new ApiError(
+            403,
+            'forbidden',
+            'You do not have permission for this inventory action',
+          ),
+        );
+      }
     }
 
     req.shopAccess = Object.freeze({ role: 'staff' });

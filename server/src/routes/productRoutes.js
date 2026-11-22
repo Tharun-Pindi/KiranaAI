@@ -78,11 +78,26 @@ export function createProductRouter({ authClient, serviceClient }) {
     authorizeCatalogPermission(serviceClient),
     asyncHandler(async (req, res) => {
       const role = req.catalogAccess?.role || 'staff';
-      // Staff cannot supply purchase_cost
-      if (role !== 'owner' && Object.prototype.hasOwnProperty.call(req.body, 'purchase_cost')) {
-        throw new ApiError(403, 'purchase_cost_forbidden', 'Only owners may set purchase_cost');
+      // Staff cannot supply purchase_cost or configuration flag
+      if (role !== 'owner') {
+        if (Object.prototype.hasOwnProperty.call(req.body, 'purchase_cost')) {
+          throw new ApiError(403, 'purchase_cost_forbidden', 'Only owners may set purchase_cost');
+        }
+        if (Object.prototype.hasOwnProperty.call(req.body, 'purchase_cost_configured')) {
+          throw new ApiError(403, 'forbidden', 'Only owners may configure purchase cost state');
+        }
       }
-      const data = await createProduct(serviceClient, req.body, role);
+
+      // Never allow clients to set purchase_cost_configured directly
+      const payload = { ...req.body };
+      delete payload.purchase_cost_configured;
+
+      // If owner explicitly provided purchase_cost, mark configured
+      if (role === 'owner' && Object.prototype.hasOwnProperty.call(req.body, 'purchase_cost') && req.body.purchase_cost !== undefined) {
+        payload.purchase_cost_configured = true;
+      }
+
+      const data = await createProduct(serviceClient, payload, role);
       return res.status(201).json({ success: true, data });
     }),
   );
@@ -97,11 +112,25 @@ export function createProductRouter({ authClient, serviceClient }) {
     asyncHandler(async (req, res) => {
       const { shop_id: shopId, productId } = req.validatedParams;
       const role = req.catalogAccess?.role || 'staff';
-      // Staff cannot supply purchase_cost in updates
-      if (role !== 'owner' && Object.prototype.hasOwnProperty.call(req.body, 'purchase_cost')) {
-        throw new ApiError(403, 'purchase_cost_forbidden', 'Only owners may set purchase_cost');
+      // Staff cannot supply purchase_cost or configuration flag in updates
+      if (role !== 'owner') {
+        if (Object.prototype.hasOwnProperty.call(req.body, 'purchase_cost')) {
+          throw new ApiError(403, 'purchase_cost_forbidden', 'Only owners may set purchase_cost');
+        }
+        if (Object.prototype.hasOwnProperty.call(req.body, 'purchase_cost_configured')) {
+          throw new ApiError(403, 'forbidden', 'Only owners may configure purchase cost state');
+        }
       }
-      const data = await updateProduct(serviceClient, shopId, productId, req.body, role);
+
+      const updates = { ...req.body };
+      delete updates.purchase_cost_configured;
+
+      // If owner explicitly provided purchase_cost, mark configured
+      if (role === 'owner' && Object.prototype.hasOwnProperty.call(req.body, 'purchase_cost') && req.body.purchase_cost !== undefined) {
+        updates.purchase_cost_configured = true;
+      }
+
+      const data = await updateProduct(serviceClient, shopId, productId, updates, role);
       return res.json({ success: true, data });
     }),
   );

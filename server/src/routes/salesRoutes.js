@@ -44,8 +44,8 @@ export function createSalesRouter({
 }) {
   const router = Router();
 
-  // Sales reads must use the authenticated user's Supabase client.
-  // Never fall back to the service-role client.
+  // Staff reads use their scoped client; owner reads use the server-only
+  // client because authenticated users cannot select sale item cost columns.
   const getAuthenticatedReadClient = (req) => {
     if (typeof getUserClient !== 'function') {
       throw new ApiError(
@@ -77,6 +77,28 @@ export function createSalesRouter({
     }
   };
 
+  const getSalesReadContext = (req) => {
+    const role = req.salesAccess?.role;
+
+    if (role === 'owner') {
+      return {
+        userClient: serviceClient,
+        role,
+        shopId: req.salesAccess.shopId,
+      };
+    }
+
+    if (role !== 'staff') {
+      throw new ApiError(403, 'forbidden', 'Sales access is required');
+    }
+
+    return {
+      userClient: getAuthenticatedReadClient(req),
+      role,
+      shopId: req.salesAccess.shopId,
+    };
+  };
+
   // GET / - List sales for a shop.
   router.get(
     '/',
@@ -84,10 +106,9 @@ export function createSalesRouter({
     validateUuidParam('shop_id', 'query'),
     authorizeSalesPermission(serviceClient, 'view'),
     asyncHandler(async (req, res) => {
-      const shopId = req.query.shop_id;
-      const userClient = getAuthenticatedReadClient(req);
+      const { userClient, role, shopId } = getSalesReadContext(req);
 
-      const data = await getSales(userClient, shopId);
+      const data = await getSales(userClient, shopId, { role });
 
       return res.json({
         success: true,
@@ -104,8 +125,7 @@ export function createSalesRouter({
     authorizeSalesPermission(serviceClient, 'create'),
     asyncHandler(async (req, res) => {
       const shopId = req.query.shop_id;
-      const userClient = getAuthenticatedReadClient(req);
-      const products = await getSaleProducts(userClient, shopId);
+      const products = await getSaleProducts(serviceClient, shopId);
       return res.json({ success: true, data: products });
     }),
   );
@@ -119,10 +139,9 @@ export function createSalesRouter({
     authorizeSalesPermission(serviceClient, 'view'),
     asyncHandler(async (req, res) => {
       const { saleId } = req.params;
-      const shopId = req.query.shop_id;
-      const userClient = getAuthenticatedReadClient(req);
+      const { userClient, role, shopId } = getSalesReadContext(req);
 
-      const data = await getSaleById(userClient, shopId, saleId);
+      const data = await getSaleById(userClient, shopId, saleId, { role });
 
       return res.json({
         success: true,

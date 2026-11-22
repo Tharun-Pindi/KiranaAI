@@ -3,18 +3,26 @@
 
 import { ApiError } from '../errors/ApiError.js';
 
+const STAFF_SAFE_COLUMNS =
+  'shop_id, supplier_id, product_id, supplier_sku, lead_time_days, is_preferred, created_at, updated_at';
+
+function getSelectColumns(role) {
+  return role === 'owner' ? '*' : STAFF_SAFE_COLUMNS;
+}
+
 /**
  * List product‑supplier associations for a supplier.
  * @param {object} client Supabase client scoped to request
  * @param {string} shopId UUID of the shop
  * @param {string} supplierId UUID of the supplier
+ * @param {string} [role='staff'] 'owner' | 'staff'
  * @returns {Promise<Array>} association records
  */
-export async function listSupplierProducts(client, shopId, supplierId) {
+export async function listSupplierProducts(client, shopId, supplierId, role = 'staff') {
   try {
     const { data, error } = await client
       .from('product_suppliers')
-      .select('*')
+      .select(getSelectColumns(role))
       .eq('shop_id', shopId)
       .eq('supplier_id', supplierId);
     if (error) {
@@ -32,14 +40,15 @@ export async function listSupplierProducts(client, shopId, supplierId) {
  * @param {object} client Supabase client
  * @param {object} payload payload from request (must include shop_id, product_id)
  * @param {string} supplierId UUID of the supplier (from URL)
+ * @param {string} [role='staff'] 'owner' | 'staff'
  * @returns {Promise<object>} created record
  */
-export async function createSupplierProduct(client, payload, supplierId) {
+export async function createSupplierProduct(client, payload, supplierId, role = 'staff') {
   try {
     const { data, error } = await client
       .from('product_suppliers')
       .insert({ ...payload, supplier_id: supplierId })
-      .select()
+      .select(getSelectColumns(role))
       .single();
     if (error) {
       if (error.code === '23505') {
@@ -62,9 +71,10 @@ export async function createSupplierProduct(client, payload, supplierId) {
  * @param {string} supplierId UUID of supplier
  * @param {string} productId UUID of product
  * @param {object} updates fields to update
+ * @param {string} [role='staff'] 'owner' | 'staff'
  * @returns {Promise<object>} updated record
  */
-export async function updateSupplierProduct(client, shopId, supplierId, productId, updates) {
+export async function updateSupplierProduct(client, shopId, supplierId, productId, updates, role = 'staff') {
   try {
     const { data, error } = await client
       .from('product_suppliers')
@@ -72,7 +82,7 @@ export async function updateSupplierProduct(client, shopId, supplierId, productI
       .eq('shop_id', shopId)
       .eq('supplier_id', supplierId)
       .eq('product_id', productId)
-      .select()
+      .select(getSelectColumns(role))
       .maybeSingle();
     if (error) {
       if (error.code === '23505') {
@@ -99,9 +109,10 @@ export async function updateSupplierProduct(client, shopId, supplierId, productI
  * @param {string} shopId UUID of shop
  * @param {string} supplierId UUID of supplier
  * @param {string} productId UUID of product
+ * @param {string} [role='staff'] 'owner' | 'staff'
  * @returns {Promise<object>} deleted record (or empty object)
  */
-export async function deleteSupplierProduct(client, shopId, supplierId, productId) {
+export async function deleteSupplierProduct(client, shopId, supplierId, productId, role = 'staff') {
   try {
     const { data, error } = await client
       .from('product_suppliers')
@@ -109,7 +120,7 @@ export async function deleteSupplierProduct(client, shopId, supplierId, productI
       .eq('shop_id', shopId)
       .eq('supplier_id', supplierId)
       .eq('product_id', productId)
-      .select()
+      .select(getSelectColumns(role))
       .maybeSingle();
     if (error) {
       if (error.code === 'PGRST116') {

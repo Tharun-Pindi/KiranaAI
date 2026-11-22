@@ -15,6 +15,7 @@ export default function ReceiveStockModal({
   userId,
   products = [],
   onSuccess,
+  isOwner = true,
 }) {
   const [formData, setFormData] = useState({
     product_id: '',
@@ -122,20 +123,25 @@ export default function ReceiveStockModal({
     return Object.keys(errors).length === 0;
   };
 
-  const buildPayload = () => ({
-    shop_id: shopId,
-    product_id: formData.product_id,
-    movement_type: 'stock_received',
-    quantity_change: Number(formData.quantity),
-    batch_reference: formData.batch_reference.trim(),
-    unit_cost:
-      formData.unit_cost !== '' && formData.unit_cost !== null
-        ? Number(formData.unit_cost)
-        : null,
-    manufactured_on: formData.manufactured_on || null,
-    expires_on: formData.expires_on || null,
-    reason: formData.reason.trim() || null,
-  });
+  const buildPayload = () => {
+    const payload = {
+      shop_id: shopId,
+      product_id: formData.product_id,
+      movement_type: 'stock_received',
+      quantity_change: Number(formData.quantity),
+      batch_reference: formData.batch_reference.trim(),
+      manufactured_on: formData.manufactured_on || null,
+      expires_on: formData.expires_on || null,
+      reason: formData.reason.trim() || null,
+    };
+    if (isOwner) {
+      payload.unit_cost =
+        formData.unit_cost !== '' && formData.unit_cost !== null
+          ? Number(formData.unit_cost)
+          : null;
+    }
+    return payload;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -410,7 +416,7 @@ export default function ReceiveStockModal({
           </div>
 
           {/* Quantity & Unit Cost */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className={`grid grid-cols-1 ${isOwner ? 'sm:grid-cols-2' : ''} gap-4`}>
             <div>
               <label className="block text-xs font-semibold text-secondary uppercase tracking-wider mb-1.5">
                 Quantity <span className="text-red-500">*</span>
@@ -434,28 +440,30 @@ export default function ReceiveStockModal({
               )}
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-secondary uppercase tracking-wider mb-1.5">
-                Unit Purchase Cost (₹)
-              </label>
-              <input
-                type="number"
-                step="any"
-                name="unit_cost"
-                placeholder="e.g. 45.00"
-                value={formData.unit_cost}
-                onChange={handleInputChange}
-                className={`w-full px-3 py-2 text-sm bg-background border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent ${
-                  formErrors.unit_cost ? 'border-red-400' : 'border-border'
-                }`}
-                data-testid="receive-unit-cost-input"
-              />
-              {formErrors.unit_cost && (
-                <p className="text-xs text-red-600 mt-1" data-testid="error-unit-cost">
-                  {formErrors.unit_cost}
-                </p>
-              )}
-            </div>
+            {isOwner && (
+              <div>
+                <label className="block text-xs font-semibold text-secondary uppercase tracking-wider mb-1.5">
+                  Unit Purchase Cost (₹)
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  name="unit_cost"
+                  placeholder="e.g. 45.00"
+                  value={formData.unit_cost}
+                  onChange={handleInputChange}
+                  className={`w-full px-3 py-2 text-sm bg-background border rounded-xl focus:outline-none focus:ring-2 focus:ring-accent ${
+                    formErrors.unit_cost ? 'border-red-400' : 'border-border'
+                  }`}
+                  data-testid="receive-unit-cost-input"
+                />
+                {formErrors.unit_cost && (
+                  <p className="text-xs text-red-600 mt-1" data-testid="error-unit-cost">
+                    {formErrors.unit_cost}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Batch Reference */}

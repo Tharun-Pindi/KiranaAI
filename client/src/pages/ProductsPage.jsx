@@ -544,7 +544,7 @@ export default function ProductsPage() {
                   <th className="px-4 py-2 text-left text-secondary font-medium">Selling Price</th>
                   {isOwner && <th className="px-4 py-2 text-left text-secondary font-medium">Purchase Cost</th>}
                   <th className="px-4 py-2 text-left text-secondary font-medium">Min Stock</th>
-                  <th className="px-4 py-2 text-left text-secondary font-medium">Actions</th>
+                  {canManage && <th className="px-4 py-2 text-left text-secondary font-medium">Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -560,18 +560,16 @@ export default function ProductsPage() {
                     <td className="px-4 py-2">{product.selling_price}</td>
                     {isOwner && <td className="px-4 py-2">{product.purchase_cost}</td>}
                     <td className="px-4 py-2">{product.min_stock_level}</td>
-                    <td className="px-4 py-2 space-x-2">
-                      {canManage && (
-                        <>
-                          <button type="button" onClick={() => startEdit(product)} className="text-sm text-accent hover:underline" title="Edit product" aria-label="Edit product">
-                            <Pencil className="w-4 h-4 inline" />
-                          </button>
-                          <button type="button" onClick={() => handleOpenArchiveModal(product)} className="text-sm text-red-600 hover:underline" title="Archive product" aria-label="Archive product">
-                            <ArchiveIcon className="w-4 h-4 inline" />
-                          </button>
-                        </>
-                      )}
-                    </td>
+                    {canManage && (
+                      <td className="px-4 py-2 space-x-2">
+                        <button type="button" onClick={() => startEdit(product)} className="text-sm text-accent hover:underline" title="Edit product" aria-label="Edit product">
+                          <Pencil className="w-4 h-4 inline" />
+                        </button>
+                        <button type="button" onClick={() => handleOpenArchiveModal(product)} className="text-sm text-red-600 hover:underline" title="Archive product" aria-label="Archive product">
+                          <ArchiveIcon className="w-4 h-4 inline" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

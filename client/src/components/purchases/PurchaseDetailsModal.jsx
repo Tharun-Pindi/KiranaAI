@@ -3,6 +3,20 @@ import { X, AlertCircle, RefreshCw, CheckCircle2, Clock } from 'lucide-react';
 import { apiClient } from '../../lib/api.js';
 import ReceiptAttachmentsSection from './ReceiptAttachmentsSection.jsx';
 
+function formatCost(value) {
+  if (
+    value === null ||
+    value === undefined ||
+    (typeof value !== 'number' && typeof value !== 'string') ||
+    (typeof value === 'string' && value.trim() === '')
+  ) {
+    return null;
+  }
+
+  const cost = Number(value);
+  return Number.isFinite(cost) && cost >= 0 ? `₹${cost.toFixed(2)}` : null;
+}
+
 export default function PurchaseDetailsModal({
   isOpen,
   onClose,
@@ -12,6 +26,7 @@ export default function PurchaseDetailsModal({
   canReceive,
   canUploadAttachments = false,
   canViewAttachments = true,
+  isOwner = false,
 }) {
   const [purchase, setPurchase] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -153,14 +168,16 @@ export default function PurchaseDetailsModal({
                     {new Date(purchase.ordered_at).toLocaleDateString()}
                   </span>
                 </div>
-                <div>
-                  <span className="block text-xs font-medium text-secondary uppercase tracking-wider">
-                    Total Value
-                  </span>
-                  <span className="text-sm font-bold text-accent">
-                    ₹{Number(purchase.total_amount).toFixed(2)}
-                  </span>
-                </div>
+                {isOwner && (
+                  <div>
+                    <span className="block text-xs font-medium text-secondary uppercase tracking-wider">
+                      Total Value
+                    </span>
+                    <span className="text-sm font-bold text-accent">
+                      {formatCost(purchase.total_amount) || '—'}
+                    </span>
+                  </div>
+                )}
                 <div>
                   <span className="block text-xs font-medium text-secondary uppercase tracking-wider">
                     Notes
@@ -196,8 +213,14 @@ export default function PurchaseDetailsModal({
                         <th className="px-4 py-2.5 text-right">Ordered</th>
                         <th className="px-4 py-2.5 text-right">Received</th>
                         <th className="px-4 py-2.5 text-right">Remaining</th>
-                        <th className="px-4 py-2.5 text-right">Unit Cost</th>
-                        <th className="px-4 py-2.5 text-right">Total</th>
+                        {isOwner && (
+                          <>
+                            <th className="px-4 py-2.5 text-right">
+                              Unit Cost
+                            </th>
+                            <th className="px-4 py-2.5 text-right">Total</th>
+                          </>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border bg-white text-primary">
@@ -233,12 +256,16 @@ export default function PurchaseDetailsModal({
                                 <span className="text-secondary">0</span>
                               )}
                             </td>
-                            <td className="px-4 py-3 text-right">
-                              ₹{Number(item.unit_cost).toFixed(2)}
-                            </td>
-                            <td className="px-4 py-3 text-right font-semibold">
-                              ₹{Number(item.line_total).toFixed(2)}
-                            </td>
+                            {isOwner && (
+                              <>
+                                <td className="px-4 py-3 text-right">
+                                  {formatCost(item.unit_cost) || '—'}
+                                </td>
+                                <td className="px-4 py-3 text-right font-semibold">
+                                  {formatCost(item.line_total) || '—'}
+                                </td>
+                              </>
+                            )}
                           </tr>
                         );
                       })}
@@ -294,6 +321,9 @@ export default function PurchaseDetailsModal({
                               const matchingItem = purchase.items?.find(
                                 (it) => it.id === ri.purchase_item_id,
                               );
+                              const receiptCost = isOwner
+                                ? formatCost(ri.unit_cost)
+                                : null;
                               return (
                                 <li
                                   key={ri.id}
@@ -304,8 +334,8 @@ export default function PurchaseDetailsModal({
                                   </span>
                                   <span className="font-medium text-emerald-800">
                                     + {Number(ri.quantity_received)}{' '}
-                                    {matchingItem?.product?.unit || ''} (₹
-                                    {Number(ri.unit_cost).toFixed(2)})
+                                    {matchingItem?.product?.unit || ''}
+                                    {receiptCost ? ` (${receiptCost})` : ''}
                                   </span>
                                 </li>
                               );

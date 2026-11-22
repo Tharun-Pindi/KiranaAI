@@ -39,10 +39,16 @@ function createTestApp({
     error: null,
   });
   const membershipQuery = createQuery({ data: member ?? null, error: null });
+  const productQuery = createQuery({
+    data: { id: productId, purchase_cost: 10, purchase_cost_configured: true },
+    error: null,
+  });
   const serviceClient = {
-    from: vi.fn((table) =>
-      table === 'shops' ? shopQuery : membershipQuery,
-    ),
+    from: vi.fn((table) => {
+      if (table === 'shops') return shopQuery;
+      if (table === 'products') return productQuery;
+      return membershipQuery;
+    }),
     rpc: vi.fn(async () => ({ data: [{ id: 'movement-id' }], error: null })),
   };
 

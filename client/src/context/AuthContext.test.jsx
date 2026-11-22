@@ -128,4 +128,96 @@ describe('AuthContext', () => {
     expect(signOutSpy).toHaveBeenCalled();
     expect(screen.getByTestId('status')).toHaveTextContent('logged-out');
   });
+
+  it('delegates updatePassword to supabase auth updateUser', async () => {
+    const updateSpy = vi
+      .spyOn(supabase.auth, 'updateUser')
+      .mockResolvedValueOnce({
+        data: { user: { id: 'usr-1', email: 'user@example.com' } },
+        error: null,
+      });
+
+    let auth;
+    function Consumer() {
+      auth = useAuth();
+      return <div>Ready</div>;
+    }
+
+    render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>
+    );
+
+    await act(async () => {
+      const res = await auth.updatePassword('newSecurePassword123');
+      expect(res.user.email).toBe('user@example.com');
+    });
+
+    expect(updateSpy).toHaveBeenCalledWith({
+      password: 'newSecurePassword123',
+    });
+  });
+
+  it('delegates exchangeCodeForSession to supabase auth', async () => {
+    const exchangeSpy = vi
+      .spyOn(supabase.auth, 'exchangeCodeForSession')
+      .mockResolvedValueOnce({
+        data: {
+          session: { access_token: 'new-token' },
+          user: { id: 'usr-1' },
+        },
+        error: null,
+      });
+
+    let auth;
+    function Consumer() {
+      auth = useAuth();
+      return <div>Ready</div>;
+    }
+
+    render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>
+    );
+
+    await act(async () => {
+      const res = await auth.exchangeCodeForSession('test-pkce-code');
+      expect(res.session.access_token).toBe('new-token');
+    });
+
+    expect(exchangeSpy).toHaveBeenCalledWith('test-pkce-code');
+  });
+
+  it('delegates resetPasswordForEmail to supabase auth', async () => {
+    const resetSpy = vi
+      .spyOn(supabase.auth, 'resetPasswordForEmail')
+      .mockResolvedValueOnce({
+        data: {},
+        error: null,
+      });
+
+    let auth;
+    function Consumer() {
+      auth = useAuth();
+      return <div>Ready</div>;
+    }
+
+    render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>
+    );
+
+    await act(async () => {
+      await auth.resetPasswordForEmail('user@example.com', {
+        redirectTo: 'http://localhost:5173/reset-password',
+      });
+    });
+
+    expect(resetSpy).toHaveBeenCalledWith('user@example.com', {
+      redirectTo: 'http://localhost:5173/reset-password',
+    });
+  });
 });

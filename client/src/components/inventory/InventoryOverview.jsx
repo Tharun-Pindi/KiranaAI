@@ -8,11 +8,12 @@ import {
   Ban,
 } from 'lucide-react';
 
-export default function InventoryOverview({ metrics, loading }) {
+export default function InventoryOverview({ metrics, loading, isOwner = true }) {
   if (loading) {
+    const cardCount = isOwner ? 6 : 5;
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
-        {[...Array(6)].map((_, i) => (
+      <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${isOwner ? 'xl:grid-cols-6' : 'xl:grid-cols-5'} gap-4 mb-8`}>
+        {[...Array(cardCount)].map((_, i) => (
           <div
             key={i}
             className="bg-surface rounded-2xl border border-border p-5 animate-pulse"
@@ -33,7 +34,7 @@ export default function InventoryOverview({ metrics, loading }) {
     }).format(amount || 0);
   };
 
-  const cards = [
+  const allCards = [
     {
       title: 'Sellable Stock',
       value: (metrics?.totalSellableStock || 0).toLocaleString('en-IN', {
@@ -45,15 +46,19 @@ export default function InventoryOverview({ metrics, loading }) {
       bgColor: 'bg-softGreen',
       testId: 'metric-sellable-stock',
     },
-    {
-      title: 'Stock Valuation',
-      value: formatCurrency(metrics?.totalValuation || 0),
-      subtitle: 'Cost basis of sellable stock',
-      icon: IndianRupee,
-      iconColor: 'text-accent',
-      bgColor: 'bg-softGreen',
-      testId: 'metric-valuation',
-    },
+    ...(isOwner
+      ? [
+          {
+            title: 'Stock Valuation',
+            value: formatCurrency(metrics?.totalValuation || 0),
+            subtitle: 'Cost basis of sellable stock',
+            icon: IndianRupee,
+            iconColor: 'text-accent',
+            bgColor: 'bg-softGreen',
+            testId: 'metric-valuation',
+          },
+        ]
+      : []),
     {
       title: 'Low Stock Alert',
       value: metrics?.lowStockCount || 0,
@@ -91,6 +96,8 @@ export default function InventoryOverview({ metrics, loading }) {
       testId: 'metric-expired-batches',
     },
   ];
+
+  const cards = allCards;
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">

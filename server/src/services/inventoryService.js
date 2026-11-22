@@ -102,3 +102,41 @@ export async function applyStockMovementIdempotent(
 
   return data;
 }
+
+export async function listBatches(serviceClient, shopId, role = 'staff') {
+  const isOwner = role === 'owner';
+  const columns = isOwner
+    ? 'id, shop_id, product_id, batch_reference, manufactured_on, expires_on, unit_purchase_cost, initial_received_quantity, current_available_quantity, created_at'
+    : 'id, shop_id, product_id, batch_reference, manufactured_on, expires_on, initial_received_quantity, current_available_quantity, created_at';
+
+  const { data, error } = await serviceClient
+    .from('product_batches')
+    .select(columns)
+    .eq('shop_id', shopId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new ApiError(500, 'database_error', 'Failed to retrieve batches');
+  }
+
+  return data || [];
+}
+
+export async function listStockMovements(serviceClient, shopId, role = 'staff') {
+  const isOwner = role === 'owner';
+  const columns = isOwner
+    ? 'id, shop_id, product_id, product_batch_id, movement_type, quantity_change, previous_quantity, resulting_quantity, unit_cost, reference_type, reference_id, reason, created_by, created_at, batch:product_batches(batch_reference)'
+    : 'id, shop_id, product_id, product_batch_id, movement_type, quantity_change, previous_quantity, resulting_quantity, reference_type, reference_id, reason, created_by, created_at, batch:product_batches(batch_reference)';
+
+  const { data, error } = await serviceClient
+    .from('stock_movements')
+    .select(columns)
+    .eq('shop_id', shopId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new ApiError(500, 'database_error', 'Failed to retrieve stock movements');
+  }
+
+  return data || [];
+}

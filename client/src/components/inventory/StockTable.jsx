@@ -16,6 +16,7 @@ export default function StockTable({
   loading = false,
   error = null,
   onRetry,
+  isOwner = true,
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
@@ -396,7 +397,7 @@ export default function StockTable({
                                     <th className="pb-2 font-medium">Batch Reference</th>
                                     <th className="pb-2 font-medium">Mfg Date</th>
                                     <th className="pb-2 font-medium">Expiry Status</th>
-                                    <th className="pb-2 text-right font-medium">Unit Cost</th>
+                                    {isOwner && <th className="pb-2 text-right font-medium">Unit Cost</th>}
                                     <th className="pb-2 text-right font-medium">Available Qty</th>
                                   </tr>
                                 </thead>
@@ -419,9 +420,11 @@ export default function StockTable({
                                           batch.expires_on
                                         )}
                                       </td>
-                                      <td className="py-2 text-right text-secondary">
-                                        ₹{(batch.unit_purchase_cost || 0).toFixed(2)}
-                                      </td>
+                                      {isOwner && (
+                                        <td className="py-2 text-right text-secondary">
+                                          ₹{(batch.unit_purchase_cost || 0).toFixed(2)}
+                                        </td>
+                                      )}
                                       <td className="py-2 text-right font-semibold">
                                         <span
                                           className={

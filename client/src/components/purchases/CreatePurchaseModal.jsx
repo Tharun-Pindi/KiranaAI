@@ -2,11 +2,20 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, Plus, Trash2, AlertCircle } from 'lucide-react';
 import { apiClient } from '../../lib/api.js';
 
+function createPurchaseItem(isOwner) {
+  return {
+    product_id: '',
+    ordered_quantity: '',
+    ...(isOwner ? { unit_cost: '' } : {}),
+  };
+}
+
 export default function CreatePurchaseModal({
   isOpen,
   onClose,
   shopId,
   onSuccess,
+  isOwner = false,
 }) {
   const [suppliers, setSuppliers] = useState([]);
   const [products, setProducts] = useState([]);
@@ -17,9 +26,7 @@ export default function CreatePurchaseModal({
   const [supplierId, setSupplierId] = useState('');
   const [poNumber, setPoNumber] = useState('');
   const [notes, setNotes] = useState('');
-  const [items, setItems] = useState([
-    { product_id: '', ordered_quantity: '', unit_cost: '' },
-  ]);
+  const [items, setItems] = useState(() => [createPurchaseItem(isOwner)]);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
@@ -44,7 +51,7 @@ export default function CreatePurchaseModal({
     const timeStr = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
     const rand = Math.floor(100 + Math.random() * 900);
     setPoNumber(`PO-${dateStr}-${timeStr}-${rand}`);
-    setItems([{ product_id: '', ordered_quantity: '', unit_cost: '' }]);
+    setItems([createPurchaseItem(isOwner)]);
 
     const loadOptions = async () => {
       setLoadingInitial(true);
@@ -94,14 +101,14 @@ export default function CreatePurchaseModal({
       // Invalidate on unmount or when dependencies change
       requestIdRef.current++;
     };
-  }, [isOpen, shopId]);
+  }, [isOpen, isOwner, shopId]);
 
   if (!isOpen) return null;
 
   const handleAddItem = () => {
     setItems((prev) => [
       ...prev,
-      { product_id: '', ordered_quantity: '', unit_cost: '' },
+      createPurchaseItem(isOwner),
     ]);
   };
 
@@ -112,11 +119,18 @@ export default function CreatePurchaseModal({
 
   const handleItemChange = (index, field, value) => {
     setItems((prev) => {
+      if (!isOwner && field === 'unit_cost') return prev;
+
       const copy = [...prev];
       copy[index] = { ...copy[index], [field]: value };
 
       // Auto-populate default cost if user selects product and cost is blank
-      if (field === 'product_id' && value && copy[index].unit_cost === '') {
+      if (
+        isOwner &&
+        field === 'product_id' &&
+        value &&
+        copy[index].unit_cost === ''
+      ) {
         const prod = products.find((p) => p.id === value);
         if (prod && prod.purchase_cost != null) {
           copy[index].unit_cost = String(prod.purchase_cost);
@@ -191,23 +205,27 @@ export default function CreatePurchaseModal({
         return;
       }
 
-      const cost = parseFloat(it.unit_cost);
-      if (isNaN(cost) || cost < 0) {
-        setFormError(`Line item ${i + 1} unit cost must be nonnegative`);
-        return;
-      }
-      if (Number(cost.toFixed(2)) !== cost) {
-        setFormError(
-          `Line item ${i + 1} unit cost can have at most 2 decimal places`,
-        );
-        return;
+      let cost;
+      if (isOwner) {
+        cost = parseFloat(it.unit_cost);
+        if (isNaN(cost) || cost < 0) {
+          setFormError(`Line item ${i + 1} unit cost must be nonnegative`);
+          return;
+        }
+        if (Number(cost.toFixed(2)) !== cost) {
+          setFormError(
+            `Line item ${i + 1} unit cost can have at most 2 decimal places`,
+          );
+          return;
+        }
       }
 
-      payloadItems.push({
+      const payloadItem = {
         product_id: it.product_id,
         ordered_quantity: qty,
-        unit_cost: cost,
-      });
+      };
+      if (isOwner) payloadItem.unit_cost = cost;
+      payloadItems.push(payloadItem);
     }
 
     setSubmitting(true);
@@ -367,14 +385,20 @@ export default function CreatePurchaseModal({
                     const q = parseFloat(item.ordered_quantity);
                     const c = parseFloat(item.unit_cost);
                     const lineTotal =
-                      !isNaN(q) && q > 0 && !isNaN(c) && c >= 0 ? (q * c).toFixed(2) : '0.00';
+                      !isNaN(q) && q > 0 && !isNaN(c) && c >= 0
+                        ? (q * c).toFixed(2)
+                        : '0.00';
 
                     return (
                       <div
                         key={index}
                         className="p-3 rounded-xl border border-border bg-background grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
                       >
-                        <div className="sm:col-span-5">
+                        <div
+                          className={
+                            isOwner ? 'sm:col-span-5' : 'sm:col-span-8'
+                          }
+                        >
                           <label className="block text-xs text-secondary mb-1">
                             Product
                           </label>
@@ -394,7 +418,11 @@ export default function CreatePurchaseModal({
                           </select>
                         </div>
 
-                        <div className="sm:col-span-2">
+                        <div
+                          className={
+                            isOwner ? 'sm:col-span-2' : 'sm:col-span-3'
+                          }
+                        >
                           <label className="block text-xs text-secondary mb-1">
                             Quantity
                           </label>
@@ -411,31 +439,39 @@ export default function CreatePurchaseModal({
                           />
                         </div>
 
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs text-secondary mb-1">
-                            Unit Cost (₹)
-                          </label>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            placeholder="0.00"
-                            value={item.unit_cost}
-                            onChange={(e) =>
-                              handleItemChange(index, 'unit_cost', e.target.value)
-                            }
-                            className="w-full h-9 px-2 rounded-lg border border-border bg-white text-xs text-primary focus:outline-none focus:ring-1 focus:ring-accent"
-                          />
-                        </div>
+                        {isOwner && (
+                          <>
+                            <div className="sm:col-span-2">
+                              <label className="block text-xs text-secondary mb-1">
+                                Unit Cost (₹)
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="0.00"
+                                value={item.unit_cost}
+                                onChange={(e) =>
+                                  handleItemChange(
+                                    index,
+                                    'unit_cost',
+                                    e.target.value,
+                                  )
+                                }
+                                className="w-full h-9 px-2 rounded-lg border border-border bg-white text-xs text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+                              />
+                            </div>
 
-                        <div className="sm:col-span-2 pb-1.5 text-right">
-                          <span className="block text-xs text-secondary">
-                            Line Total
-                          </span>
-                          <span className="text-xs font-semibold text-primary">
-                            ₹{lineTotal}
-                          </span>
-                        </div>
+                            <div className="sm:col-span-2 pb-1.5 text-right">
+                              <span className="block text-xs text-secondary">
+                                Line Total
+                              </span>
+                              <span className="text-xs font-semibold text-primary">
+                                ₹{lineTotal}
+                              </span>
+                            </div>
+                          </>
+                        )}
 
                         <div className="sm:col-span-1 pb-1 text-center">
                           <button
@@ -455,14 +491,16 @@ export default function CreatePurchaseModal({
               </div>
 
               {/* Total Calculation */}
-              <div className="flex justify-end items-center gap-3 pt-2 border-t border-border">
-                <span className="text-sm font-medium text-secondary">
-                  Grand Total:
-                </span>
-                <span className="text-lg font-bold text-accent">
-                  ₹{calculateGrandTotal().toFixed(2)}
-                </span>
-              </div>
+              {isOwner && (
+                <div className="flex justify-end items-center gap-3 pt-2 border-t border-border">
+                  <span className="text-sm font-medium text-secondary">
+                    Grand Total:
+                  </span>
+                  <span className="text-lg font-bold text-accent">
+                    ₹{calculateGrandTotal().toFixed(2)}
+                  </span>
+                </div>
+              )}
 
               {/* Notes */}
               <div>

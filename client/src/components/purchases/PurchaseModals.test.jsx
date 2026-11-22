@@ -46,6 +46,7 @@ describe('CreatePurchaseModal', () => {
         onClose={vi.fn()}
         shopId={mockShopId}
         onSuccess={vi.fn()}
+        isOwner={true}
       />,
     );
 
@@ -91,6 +92,7 @@ describe('CreatePurchaseModal', () => {
         onClose={vi.fn()}
         shopId={mockShopId}
         onSuccess={vi.fn()}
+        isOwner={true}
       />,
     );
 
@@ -150,6 +152,7 @@ describe('CreatePurchaseModal', () => {
         onClose={onClose}
         shopId={mockShopId}
         onSuccess={onSuccess}
+        isOwner={true}
       />,
     );
 
@@ -190,6 +193,108 @@ describe('CreatePurchaseModal', () => {
       expect(onSuccess).toHaveBeenCalled();
       expect(onClose).toHaveBeenCalled();
     });
+  });
+
+  it('allows staff purchase creation without any cost fields', async () => {
+    apiClient.get.mockImplementation((url) => {
+      if (url.includes('/suppliers')) {
+        return Promise.resolve({ data: { success: true, data: mockSuppliers } });
+      }
+      if (url.includes('/products')) {
+        return Promise.resolve({ data: { success: true, data: mockProducts } });
+      }
+      return Promise.reject(new Error('Unknown url'));
+    });
+    apiClient.post.mockResolvedValueOnce({
+      data: { success: true, data: { id: 'po-staff-101' } },
+    });
+
+    render(
+      <CreatePurchaseModal
+        isOpen={true}
+        onClose={vi.fn()}
+        shopId={mockShopId}
+        onSuccess={vi.fn()}
+        isOwner={false}
+      />,
+    );
+
+    await waitFor(() => screen.getByText('Metro Cash & Carry'));
+    fireEvent.change(screen.getByLabelText(/Supplier \*/i), {
+      target: { value: 'sup-1' },
+    });
+    fireEvent.change(screen.getByLabelText(/Purchase Order Number \*/i), {
+      target: { value: 'PO-STAFF-001' },
+    });
+    fireEvent.change(screen.getAllByRole('combobox')[1], {
+      target: { value: 'prod-1' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('0'), {
+      target: { value: '4' },
+    });
+
+    expect(screen.queryByText('Unit Cost (₹)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Line Total')).not.toBeInTheDocument();
+    expect(screen.queryByText('Grand Total:')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create Purchase Order' }));
+
+    await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledWith('/purchases', {
+        shop_id: mockShopId,
+        supplier_id: 'sup-1',
+        purchase_order_number: 'PO-STAFF-001',
+        items: [{ product_id: 'prod-1', ordered_quantity: 4 }],
+        notes: undefined,
+      });
+    });
+    const submittedItem = apiClient.post.mock.calls[0][1].items[0];
+    expect(submittedItem).not.toHaveProperty('unit_cost');
+    expect(submittedItem).not.toHaveProperty('line_total');
+  });
+
+  it('keeps owner unit-cost validation in place', async () => {
+    apiClient.get.mockImplementation((url) => {
+      if (url.includes('/suppliers')) {
+        return Promise.resolve({ data: { success: true, data: mockSuppliers } });
+      }
+      if (url.includes('/products')) {
+        return Promise.resolve({ data: { success: true, data: mockProducts } });
+      }
+      return Promise.reject(new Error('Unknown url'));
+    });
+
+    render(
+      <CreatePurchaseModal
+        isOpen={true}
+        onClose={vi.fn()}
+        shopId={mockShopId}
+        onSuccess={vi.fn()}
+        isOwner={true}
+      />,
+    );
+
+    await waitFor(() => screen.getByText('Metro Cash & Carry'));
+    fireEvent.change(screen.getByLabelText(/Supplier \*/i), {
+      target: { value: 'sup-1' },
+    });
+    fireEvent.change(screen.getAllByRole('combobox')[1], {
+      target: { value: 'prod-1' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('0'), {
+      target: { value: '4' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('0.00'), {
+      target: { value: '-1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Purchase Order' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Line item 1 unit cost must be nonnegative'),
+      ).toBeInTheDocument();
+    });
+    expect(apiClient.post).not.toHaveBeenCalled();
   });
 
   it('populates suppliers when supplier API succeeds but product API fails', async () => {

@@ -27,6 +27,7 @@ function createTestApp({
   member = null,
   getUser,
   userTableData = {},
+  serviceTableData = {},
   userReadError = null,
   provideUserClient = true,
   rpcHandler,
@@ -58,6 +59,13 @@ function createTestApp({
       if (table === 'shop_members') {
         return createQueryMock({
           data: member,
+          error: null,
+        });
+      }
+
+      if (Object.prototype.hasOwnProperty.call(serviceTableData, table)) {
+        return createQueryMock({
+          data: serviceTableData[table],
           error: null,
         });
       }
@@ -162,12 +170,16 @@ describe('Sales Routes - Authentication and Authorization', () => {
     expect(response.status).toBe(400);
   });
 
-  it('allows the owner to list sales using the authenticated user client', async () => {
-    const sales = [{ id: saleId, shop_id: shopId }];
+  it('allows the owner to list sales with cost fields using the server client', async () => {
+    const sales = [{
+      id: saleId,
+      shop_id: shopId,
+      sale_items: [{ unit_cost: 4.5 }],
+    }];
 
     const { app, serviceClient, getUserClient, userClient } =
       createTestApp({
-        userTableData: { sales },
+        serviceTableData: { sales },
       });
 
     const response = await request(app)
@@ -177,23 +189,30 @@ describe('Sales Routes - Authentication and Authorization', () => {
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
     expect(response.body.data).toEqual(sales);
-    expect(getUserClient).toHaveBeenCalledWith('verified-token');
-    expect(userClient.from).toHaveBeenCalledWith('sales');
+    expect(getUserClient).not.toHaveBeenCalled();
+    expect(userClient.from).not.toHaveBeenCalledWith('sales');
 
     expect(
       serviceClient.from.mock.calls.some(
         ([table]) => table === 'sales',
       ),
-    ).toBe(false);
+    ).toBe(true);
   });
 
-  it('allows staff with sales.view permission to list sales', async () => {
-    const { app } = createTestApp({
+  it('omits sale item costs for staff with sales.view permission', async () => {
+    const { app, userClient } = createTestApp({
       authenticatedUserId: staffId,
       shopOwnerId: ownerId,
       member: {
         role: 'staff',
         permissions: { sales: { view: true } },
+      },
+      userTableData: {
+        sales: [{
+          id: saleId,
+          shop_id: shopId,
+          sale_items: [{ id: 'item-1', unit_cost: 4.5, line_total: 12 }],
+        }],
       },
     });
 
@@ -202,6 +221,10 @@ describe('Sales Routes - Authentication and Authorization', () => {
       .set('Authorization', 'Bearer verified-token');
 
     expect(response.status).toBe(200);
+    expect(response.body.data[0].sale_items[0]).not.toHaveProperty(
+      'unit_cost',
+    );
+    expect(userClient.from).toHaveBeenCalledWith('sales');
   });
 
   it('denies staff without sales.view permission', async () => {
@@ -223,6 +246,12 @@ describe('Sales Routes - Authentication and Authorization', () => {
 
   it('does not fall back to service role when user client is unavailable', async () => {
     const { app, serviceClient } = createTestApp({
+      authenticatedUserId: staffId,
+      shopOwnerId: ownerId,
+      member: {
+        role: 'staff',
+        permissions: { sales: { view: true } },
+      },
       provideUserClient: false,
     });
 
@@ -252,8 +281,8 @@ describe('Sales Products - GET /products', () => {
   ];
 
   it('allows the owner to retrieve products', async () => {
-    const { app, getUserClient, userClient } = createTestApp({
-      userTableData: { products },
+    const { app, serviceClient } = createTestApp({
+      serviceTableData: { products },
     });
 
     const response = await request(app)
@@ -263,19 +292,18 @@ describe('Sales Products - GET /products', () => {
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
     expect(response.body.data).toEqual(products);
-    expect(getUserClient).toHaveBeenCalledWith('verified-token');
-    expect(userClient.from).toHaveBeenCalledWith('products');
+    expect(serviceClient.from).toHaveBeenCalledWith('products');
   });
 
   it('allows staff with sales.create permission to retrieve products', async () => {
-    const { app } = createTestApp({
+    const { app, serviceClient } = createTestApp({
       authenticatedUserId: staffId,
       shopOwnerId: ownerId,
       member: {
         role: 'staff',
         permissions: { sales: { create: true } },
       },
-      userTableData: { products },
+      serviceTableData: { products },
     });
 
     const response = await request(app)
@@ -283,6 +311,9 @@ describe('Sales Products - GET /products', () => {
       .set('Authorization', 'Bearer verified-token');
 
     expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.data).toEqual(products);
+    expect(serviceClient.from).toHaveBeenCalledWith('products');
   });
 
   it('denies staff without sales.create permission', async () => {
@@ -293,7 +324,7 @@ describe('Sales Products - GET /products', () => {
         role: 'staff',
         permissions: { sales: { view: true } },
       },
-      userTableData: { products },
+      serviceTableData: { products },
     });
 
     const response = await request(app)
@@ -313,9 +344,9 @@ describe('Sales Products - GET /products', () => {
     expect(response.status).toBe(400);
   });
 
-  it('uses the authenticated user client and never the service role client for product reads', async () => {
+  it('uses authorized serviceClient for product reads and omits purchase cost', async () => {
     const { app, serviceClient } = createTestApp({
-      userTableData: { products },
+      serviceTableData: { products },
     });
 
     const response = await request(app)
@@ -323,12 +354,15 @@ describe('Sales Products - GET /products', () => {
       .set('Authorization', 'Bearer verified-token');
 
     expect(response.status).toBe(200);
-
     expect(
       serviceClient.from.mock.calls.some(
         ([table]) => table === 'products',
       ),
-    ).toBe(false);
+    ).toBe(true);
+    // Ensure no product in response has purchase_cost
+    response.body.data.forEach((p) => {
+      expect(p).not.toHaveProperty('purchase_cost');
+    });
   });
 });
 
@@ -476,6 +510,7 @@ describe('Sales Details - GET /:saleId', () => {
         product_name: 'Apple',
         quantity: 2,
         unit_selling_price: 10,
+        unit_cost: 4.5,
         line_discount: 5,
         line_total: 15,
       },
@@ -483,8 +518,8 @@ describe('Sales Details - GET /:saleId', () => {
   };
 
   it('allows the owner to retrieve a sale with its item snapshots', async () => {
-    const { app, userClient } = createTestApp({
-      userTableData: { sales: sale },
+    const { app } = createTestApp({
+      serviceTableData: { sales: sale },
     });
 
     const response = await request(app)
@@ -494,7 +529,7 @@ describe('Sales Details - GET /:saleId', () => {
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
     expect(response.body.data).toEqual(sale);
-    expect(userClient.from).toHaveBeenCalledWith('sales');
+    expect(response.body.data.sale_items[0].unit_cost).toBe(4.5);
   });
 
   it('allows staff with sales.view permission to retrieve a sale', async () => {
@@ -513,6 +548,9 @@ describe('Sales Details - GET /:saleId', () => {
       .set('Authorization', 'Bearer verified-token');
 
     expect(response.status).toBe(200);
+    expect(response.body.data.sale_items[0]).not.toHaveProperty(
+      'unit_cost',
+    );
   });
 
   it('denies staff without sales.view permission', async () => {
@@ -545,7 +583,7 @@ describe('Sales Details - GET /:saleId', () => {
 
   it('returns 404 when the sale does not exist', async () => {
     const { app } = createTestApp({
-      userTableData: { sales: null },
+      serviceTableData: { sales: null },
     });
 
     const response = await request(app)

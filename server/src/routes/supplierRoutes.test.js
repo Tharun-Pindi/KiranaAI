@@ -266,7 +266,7 @@ function createApp({ authClient, serviceClient }) {
     const status = err.status || 500;
     res.status(status).json({
       success: false,
-      error: err.message,
+      error: err.code ? { code: err.code, message: err.message } : err.message,
     });
   });
 
@@ -849,5 +849,198 @@ describe('Supplier Routes integration', () => {
     expect(res.status).toBe(403);
     expect(client.associationDeleteCalled).toBe(false);
     expect(client.from).not.toHaveBeenCalledWith('product_suppliers');
+  });
+
+  it('POST association – staff cannot set last_purchase_cost during creation', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+
+    const client = buildClient({
+      shopResult: { owner_id: 'other-owner' },
+      membershipResult: {
+        role: 'staff',
+        permissions: { suppliers: { manage: true } },
+      },
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ staffId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .post(`/api/v1/suppliers/${supplierId}/products`)
+      .set('Authorization', 'Bearer staff-token')
+      .send({
+        shop_id: shopId,
+        product_id: productId,
+        last_purchase_cost: 125.5,
+      });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('last_purchase_cost_forbidden');
+    expect(client.associationInsertPayload).toBeNull();
+  });
+
+  it('PATCH association – staff cannot set last_purchase_cost during update', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+
+    const client = buildClient({
+      shopResult: { owner_id: 'other-owner' },
+      membershipResult: {
+        role: 'staff',
+        permissions: { suppliers: { manage: true } },
+      },
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ staffId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .patch(`/api/v1/suppliers/${supplierId}/products/${productId}`)
+      .query({ shop_id: shopId })
+      .set('Authorization', 'Bearer staff-token')
+      .send({
+        last_purchase_cost: 99.99,
+      });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('last_purchase_cost_forbidden');
+    expect(client.associationUpdateCalled).toBe(false);
+  });
+
+  it('PATCH association – staff cannot overwrite existing last_purchase_cost along with other fields', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+
+    const client = buildClient({
+      shopResult: { owner_id: 'other-owner' },
+      membershipResult: {
+        role: 'staff',
+        permissions: { suppliers: { manage: true } },
+      },
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ staffId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .patch(`/api/v1/suppliers/${supplierId}/products/${productId}`)
+      .query({ shop_id: shopId })
+      .set('Authorization', 'Bearer staff-token')
+      .send({
+        supplier_sku: 'NEW-SKU-99',
+        last_purchase_cost: 45.0,
+      });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('last_purchase_cost_forbidden');
+    expect(client.associationUpdateCalled).toBe(false);
+  });
+
+  it('PATCH association – staff cannot clear last_purchase_cost by sending null', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+
+    const client = buildClient({
+      shopResult: { owner_id: 'other-owner' },
+      membershipResult: {
+        role: 'staff',
+        permissions: { suppliers: { manage: true } },
+      },
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ staffId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .patch(`/api/v1/suppliers/${supplierId}/products/${productId}`)
+      .query({ shop_id: shopId })
+      .set('Authorization', 'Bearer staff-token')
+      .send({
+        last_purchase_cost: null,
+      });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('last_purchase_cost_forbidden');
+    expect(client.associationUpdateCalled).toBe(false);
+  });
+
+  it('POST association – owner can set last_purchase_cost during creation', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+    const association = {
+      supplier_id: supplierId,
+      product_id: productId,
+      shop_id: shopId,
+      last_purchase_cost: 88.5,
+    };
+
+    const client = buildClient({
+      shopResult: { owner_id: ownerId },
+      associationCreateResult: association,
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ ownerId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .post(`/api/v1/suppliers/${supplierId}/products`)
+      .set('Authorization', 'Bearer owner-token')
+      .send({
+        shop_id: shopId,
+        product_id: productId,
+        last_purchase_cost: 88.5,
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data).toEqual(association);
+    expect(client.associationInsertPayload).toEqual(
+      expect.objectContaining({
+        shop_id: shopId,
+        supplier_id: supplierId,
+        product_id: productId,
+        last_purchase_cost: 88.5,
+      }),
+    );
+  });
+
+  it('PATCH association – owner can update last_purchase_cost', async () => {
+    const productId = '66666666-6666-4666-8666-666666666666';
+    const association = {
+      supplier_id: supplierId,
+      product_id: productId,
+      shop_id: shopId,
+      last_purchase_cost: 95.0,
+    };
+
+    const client = buildClient({
+      shopResult: { owner_id: ownerId },
+      associationUpdateResult: association,
+    });
+
+    const app = createApp({
+      authClient: mockAuthClient({ ownerId }),
+      serviceClient: client,
+    });
+
+    const res = await request(app)
+      .patch(`/api/v1/suppliers/${supplierId}/products/${productId}`)
+      .query({ shop_id: shopId })
+      .set('Authorization', 'Bearer owner-token')
+      .send({
+        last_purchase_cost: 95.0,
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data).toEqual(association);
+    expect(client.associationUpdateCalled).toBe(true);
+    expect(client.associationUpdatePayload).toEqual({ last_purchase_cost: 95.0 });
   });
 });

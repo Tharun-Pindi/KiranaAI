@@ -74,13 +74,17 @@ describe('Sales service', () => {
 
   describe('getSales', () => {
     it('retrieves sales for the requested shop', async () => {
-      const sales = [{ id: saleId, shop_id: shopId }];
+      const sales = [{
+        id: saleId,
+        shop_id: shopId,
+        sale_items: [{ unit_cost: 4.5 }],
+      }];
       const query = makeReadQuery({ data: sales, error: null });
       const userClient = {
         from: vi.fn().mockReturnValue(query),
       };
 
-      const result = await getSales(userClient, shopId);
+      const result = await getSales(userClient, shopId, { role: 'owner' });
 
       expect(result).toEqual(sales);
       expect(userClient.from).toHaveBeenCalledWith('sales');
@@ -89,6 +93,28 @@ describe('Sales service', () => {
       expect(query.order).toHaveBeenCalledWith('created_at', {
         ascending: false,
       });
+    });
+
+    it('does not select or return sale item costs for staff', async () => {
+      const query = makeReadQuery({
+        data: [{
+          id: saleId,
+          shop_id: shopId,
+          sale_items: [{ id: 'item-1', unit_cost: 4.5, line_total: 12 }],
+        }],
+        error: null,
+      });
+      const userClient = {
+        from: vi.fn().mockReturnValue(query),
+      };
+
+      const result = await getSales(userClient, shopId, { role: 'staff' });
+
+      expect(query.select).toHaveBeenCalledWith(
+        '*, sale_items(id, sale_id, shop_id, product_id, product_name, product_sku, unit, quantity, unit_selling_price, line_discount, line_tax, line_total, created_at)',
+      );
+      expect(result[0].sale_items[0]).not.toHaveProperty('unit_cost');
+      expect(result[0].sale_items[0].line_total).toBe(12);
     });
 
     it('returns an empty array when the shop has no sales', async () => {
@@ -117,18 +143,46 @@ describe('Sales service', () => {
 
   describe('getSaleById', () => {
     it('retrieves a sale by both shop ID and sale ID', async () => {
-      const sale = { id: saleId, shop_id: shopId };
+      const sale = {
+        id: saleId,
+        shop_id: shopId,
+        sale_items: [{ unit_cost: 4.5 }],
+      };
       const query = makeReadQuery({ data: sale, error: null });
       const userClient = {
         from: vi.fn().mockReturnValue(query),
       };
 
-      const result = await getSaleById(userClient, shopId, saleId);
+      const result = await getSaleById(userClient, shopId, saleId, {
+        role: 'owner',
+      });
 
       expect(result).toEqual(sale);
+      expect(query.select).toHaveBeenCalledWith('*, sale_items(*)');
       expect(query.eq).toHaveBeenNthCalledWith(1, 'shop_id', shopId);
       expect(query.eq).toHaveBeenNthCalledWith(2, 'id', saleId);
       expect(query.maybeSingle).toHaveBeenCalledOnce();
+    });
+
+    it('omits sale item costs for staff', async () => {
+      const query = makeReadQuery({
+        data: {
+          id: saleId,
+          shop_id: shopId,
+          sale_items: [{ id: 'item-1', unit_cost: 4.5, line_total: 12 }],
+        },
+        error: null,
+      });
+      const userClient = {
+        from: vi.fn().mockReturnValue(query),
+      };
+
+      const result = await getSaleById(userClient, shopId, saleId, {
+        role: 'staff',
+      });
+
+      expect(result.sale_items[0]).not.toHaveProperty('unit_cost');
+      expect(result.sale_items[0].line_total).toBe(12);
     });
 
     it('returns 404 when the requested sale does not exist', async () => {

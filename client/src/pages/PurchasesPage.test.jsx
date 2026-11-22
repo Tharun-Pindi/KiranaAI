@@ -6,11 +6,13 @@ import PurchasesPage from './PurchasesPage.jsx';
 
 // Mock contexts
 const mockCurrentShop = { id: 'shop-uuid-1', name: 'Kirana Store' };
+let mockCurrentMembership = { role: 'owner' };
 let mockHasPermission = vi.fn(() => true);
 
 vi.mock('../context/ShopContext.jsx', () => ({
   useShop: () => ({
     currentShop: mockCurrentShop,
+    currentMembership: mockCurrentMembership,
     hasPermission: mockHasPermission,
   }),
 }));
@@ -53,7 +55,44 @@ const mockPurchasesList = [
 describe('PurchasesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockCurrentMembership = { role: 'owner' };
     mockHasPermission = vi.fn((module, perm) => true);
+  });
+
+  it('uses the current staff membership to hide purchase costs in the create modal', async () => {
+    mockCurrentMembership = {
+      role: 'staff',
+      permissions: { purchases: { create: true } },
+    };
+    apiClient.get.mockImplementation((url) => {
+      if (url.startsWith('/purchases?')) {
+        return Promise.resolve({ data: { success: true, data: [] } });
+      }
+      if (url.startsWith('/suppliers?')) {
+        return Promise.resolve({
+          data: { success: true, data: [{ id: 'sup-1', name: 'Supplier', is_active: true }] },
+        });
+      }
+      if (url.startsWith('/products?')) {
+        return Promise.resolve({
+          data: { success: true, data: [{ id: 'prod-1', name: 'Product', is_archived: false }] },
+        });
+      }
+      return Promise.reject(new Error('Unknown URL'));
+    });
+
+    render(
+      <BrowserRouter>
+        <PurchasesPage />
+      </BrowserRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New Purchase Order' }));
+    await screen.findByLabelText(/Supplier \*/i);
+
+    expect(screen.queryByText('Unit Cost (₹)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Line Total')).not.toBeInTheDocument();
+    expect(screen.queryByText('Grand Total:')).not.toBeInTheDocument();
   });
 
   it('renders purchase orders list and header correctly', async () => {

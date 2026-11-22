@@ -17,7 +17,7 @@ export const supplierAssociationCreateSchema = z
     shop_id: uuidSchema,
     product_id: uuidSchema,
     supplier_sku: z.string().trim().optional(),
-    last_purchase_cost: z.number().nonnegative().optional(),
+    last_purchase_cost: z.number().nonnegative().nullable().optional(),
     lead_time_days: z.number().int().nonnegative().optional(),
     is_preferred: z.boolean().optional(),
   })
@@ -31,7 +31,7 @@ export const supplierAssociationCreateSchema = z
 export const supplierAssociationUpdateSchema = z
   .object({
     supplier_sku: z.string().trim().optional(),
-    last_purchase_cost: z.number().nonnegative().optional(),
+    last_purchase_cost: z.number().nonnegative().nullable().optional(),
     lead_time_days: z.number().int().nonnegative().optional(),
     is_preferred: z.boolean().optional(),
   })

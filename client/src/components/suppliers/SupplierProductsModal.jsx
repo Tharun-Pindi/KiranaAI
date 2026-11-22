@@ -17,6 +17,7 @@ export default function SupplierProductsModal({
   supplier,
   shopId,
   canManage,
+  isOwner = false,
 }) {
   // ----- state for data fetching -----
   const [associations, setAssociations] = useState([]);
@@ -129,7 +130,7 @@ export default function SupplierProductsModal({
       return;
     }
     // Validate numeric fields explicitly
-    if (lastPurchaseCost !== "") {
+    if (isOwner && lastPurchaseCost !== "") {
       const num = Number(lastPurchaseCost);
       if (!Number.isFinite(num) || num < 0) {
         setFormError("Last purchase cost must be a non‑negative number");
@@ -153,7 +154,9 @@ export default function SupplierProductsModal({
         product_id: selectedProductId,
       };
       if (supplierSku.trim()) payload.supplier_sku = supplierSku.trim();
-      if (lastPurchaseCost !== "") payload.last_purchase_cost = Number(lastPurchaseCost);
+      if (isOwner && lastPurchaseCost !== "") {
+        payload.last_purchase_cost = Number(lastPurchaseCost);
+      }
       if (leadTimeDays !== "") payload.lead_time_days = Number(leadTimeDays);
       if (isPreferred) payload.is_preferred = true;
 
@@ -256,7 +259,11 @@ export default function SupplierProductsModal({
                     <tr>
                       <th className="px-4 py-2 text-left">Product</th>
                       <th className="px-4 py-2 text-left">Supplier SKU</th>
-                      <th className="px-4 py-2 text-left">Last Purchase Cost</th>
+                      {isOwner && (
+                        <th className="px-4 py-2 text-left">
+                          Last Purchase Cost
+                        </th>
+                      )}
                       <th className="px-4 py-2 text-left">Lead Time (days)</th>
                       <th className="px-4 py-2 text-left">Preferred</th>
                     </tr>
@@ -268,7 +275,11 @@ export default function SupplierProductsModal({
                         <tr key={assoc.id || `${assoc.supplier_id}-${assoc.product_id}`} className="border-t border-border">
                           <td className="px-4 py-2">{prod.name ?? "-"}{prod.sku ? ` (SKU ${prod.sku})` : ""}</td>
                           <td className="px-4 py-2">{assoc.supplier_sku ?? "-"}</td>
-                          <td className="px-4 py-2">{assoc.last_purchase_cost ?? "-"}</td>
+                          {isOwner && (
+                            <td className="px-4 py-2">
+                              {assoc.last_purchase_cost ?? "-"}
+                            </td>
+                          )}
                           <td className="px-4 py-2">{assoc.lead_time_days ?? "-"}</td>
                           <td className="px-4 py-2">{assoc.is_preferred ? "Yes" : "No"}</td>
                         </tr>
@@ -317,17 +328,21 @@ export default function SupplierProductsModal({
                     className="w-full border border-border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Last Purchase Cost (optional)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={lastPurchaseCost}
-                    onChange={(e) => setLastPurchaseCost(e.target.value)}
-                    className="w-full border border-border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent"
-                  />
-                </div>
+                {isOwner && (
+                  <div>
+                    <label className="block text-sm font-medium mb-1">
+                      Last Purchase Cost (optional)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={lastPurchaseCost}
+                      onChange={(e) => setLastPurchaseCost(e.target.value)}
+                      className="w-full border border-border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent"
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="block text-sm font-medium mb-1">Lead Time Days (optional)</label>
                   <input

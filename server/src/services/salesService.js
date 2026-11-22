@@ -1,6 +1,13 @@
 
 import { ApiError } from '../errors/ApiError.js';
 
+const STAFF_SALE_ITEMS_SELECT =
+  'sale_items(id, sale_id, shop_id, product_id, product_name, product_sku, unit, quantity, unit_selling_price, line_discount, line_tax, line_total, created_at)';
+
+function getSaleSelect(role) {
+  return `*, ${role === 'owner' ? 'sale_items(*)' : STAFF_SALE_ITEMS_SELECT}`;
+}
+
 function mapSalesReadError() {
   return new ApiError(
     500,
@@ -116,10 +123,10 @@ function mapCreateSaleError(error) {
   );
 }
 
-export async function getSales(userClient, shopId) {
+export async function getSales(userClient, shopId, { role = 'staff' } = {}) {
   const { data, error } = await userClient
     .from('sales')
-    .select('*, sale_items(*)')
+    .select(getSaleSelect(role))
     .eq('shop_id', shopId)
     .order('created_at', { ascending: false });
 
@@ -127,13 +134,14 @@ export async function getSales(userClient, shopId) {
     throw mapSalesReadError();
   }
 
-  return data || [];
+  const sales = data || [];
+  return role === 'owner' ? sales : sales.map(omitSaleItemCosts);
 }
 
-export async function getSaleById(userClient, shopId, saleId) {
+export async function getSaleById(userClient, shopId, saleId, { role = 'staff' } = {}) {
   const { data, error } = await userClient
     .from('sales')
-    .select('*, sale_items(*)')
+    .select(getSaleSelect(role))
     .eq('shop_id', shopId)
     .eq('id', saleId)
     .maybeSingle();
@@ -146,13 +154,24 @@ export async function getSaleById(userClient, shopId, saleId) {
     throw new ApiError(404, 'sale_not_found', 'Sale not found');
   }
 
-  return data;
+  return role === 'owner' ? data : omitSaleItemCosts(data);
+}
+
+function omitSaleItemCosts(sale) {
+  if (!Array.isArray(sale.sale_items)) {
+    return sale;
+  }
+
+  return {
+    ...sale,
+    sale_items: sale.sale_items.map(({ unit_cost, ...item }) => item),
+  };
 }
 
 // Returns only the product fields required by the Sales billing screen.
-// Uses the authenticated user's Supabase client and never exposes purchase cost.
-export async function getSaleProducts(userClient, shopId) {
-  const { data, error } = await userClient
+// Uses the authorized database client and never exposes purchase cost.
+export async function getSaleProducts(client, shopId) {
+  const { data, error } = await client
     .from('products')
     .select('id, name, sku, unit, selling_price')
     .eq('shop_id', shopId)

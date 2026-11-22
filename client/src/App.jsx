@@ -15,6 +15,9 @@ const PurchasesPage = lazy(() => import('./pages/PurchasesPage.jsx'));
 const SalesPage = lazy(() => import('./pages/SalesPage.jsx'));
 const InventoryPage = lazy(() => import('./pages/InventoryPage.jsx'));
 const SuppliersPage = lazy(() => import('./pages/SuppliersPage.jsx'));
+const StaffPage = lazy(() => import('./pages/StaffPage.jsx'));
+const AcceptInvitationPage = lazy(() => import('./pages/AcceptInvitationPage.jsx'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage.jsx'));
 
 export default function App() {
   return (
@@ -44,6 +47,14 @@ export default function App() {
                     <RegisterPage />
                   </PublicOnlyRoute>
                 }
+              />
+              <Route
+                path="/accept-invitation"
+                element={<AcceptInvitationPage />}
+              />
+              <Route
+                path="/reset-password"
+                element={<ResetPasswordPage />}
               />
               <Route
                 path="/onboarding"
@@ -109,6 +120,16 @@ export default function App() {
                     <ProtectedRoute>
                       <ShopGuard>
                         <SalesPage />
+                      </ShopGuard>
+                    </ProtectedRoute>
+                  }
+                />
+              <Route
+                  path="/staff"
+                  element={
+                    <ProtectedRoute>
+                      <ShopGuard>
+                        <StaffPage />
                       </ShopGuard>
                     </ProtectedRoute>
                   }

@@ -11,7 +11,6 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import apiClient from '../lib/api.js';
-import { supabase } from '../lib/supabase.js';
 import { useShop } from '../context/ShopContext.jsx';
 import InventoryOverview from '../components/inventory/InventoryOverview.jsx';
 import StockTable from '../components/inventory/StockTable.jsx';
@@ -22,7 +21,8 @@ import StockMovementHistory from '../components/inventory/StockMovementHistory.j
 
 export default function InventoryPage() {
   const { user } = useAuth();
-  const { currentShop, hasPermission } = useShop();
+  const { currentShop, currentMembership, hasPermission } = useShop();
+  const isOwner = currentMembership?.role === 'owner';
   const [products, setProducts] = useState([]);
   const [batches, setBatches] = useState([]);
   const [movements, setMovements] = useState([]);
@@ -41,6 +41,7 @@ export default function InventoryPage() {
   const canReceiveStock = hasPermission ? hasPermission('inventory', 'receive') : false;
   const canAdjustStock = hasPermission ? hasPermission('inventory', 'adjust') : false;
   const canRecordDamage = hasPermission ? hasPermission('inventory', 'damage') : false;
+  const canManageProducts = isOwner || (hasPermission ? hasPermission('products', 'manage') : false);
 
   // Request race condition and unmount tracker
   const requestIdRef = useRef(0);
@@ -66,22 +67,15 @@ export default function InventoryPage() {
           signal: abortSignal,
         });
 
-        // 2. Fetch product batches directly from Supabase via authenticated RLS client
-        const batchesPromise = supabase
-          .from('product_batches')
-          .select(
-            'id, shop_id, product_id, batch_reference, manufactured_on, expires_on, unit_purchase_cost, initial_received_quantity, current_available_quantity, created_at'
-          )
-          .eq('shop_id', shopId);
+        // 2. Fetch product batches via authenticated backend endpoint
+        const batchesPromise = apiClient.get(`/inventory/batches?shop_id=${shopId}`, {
+          signal: abortSignal,
+        });
 
-        // 3. Fetch stock movements from Supabase via authenticated RLS client with batch relation
-        const movementsPromise = supabase
-          .from('stock_movements')
-          .select(
-            'id, shop_id, product_id, product_batch_id, movement_type, quantity_change, previous_quantity, resulting_quantity, unit_cost, reference_type, reference_id, reason, created_by, created_at, batch:product_batches(batch_reference)'
-          )
-          .eq('shop_id', shopId)
-          .order('created_at', { ascending: false });
+        // 3. Fetch stock movements via authenticated backend endpoint
+        const movementsPromise = apiClient.get(`/inventory/movements?shop_id=${shopId}`, {
+          signal: abortSignal,
+        });
 
         const [productsRes, batchesRes, movementsRes] = await Promise.all([
           productsPromise,
@@ -89,19 +83,11 @@ export default function InventoryPage() {
           movementsPromise,
         ]);
 
-        if (batchesRes.error) {
-          throw new Error(batchesRes.error.message || 'Failed to load batches');
-        }
-
-        if (movementsRes.error) {
-          throw new Error(movementsRes.error.message || 'Failed to load stock movements');
-        }
-
         // Stale response check: only commit if this is still the active request
         if (requestId === requestIdRef.current) {
           setProducts(productsRes.data?.data || []);
-          setBatches(batchesRes.data || []);
-          setMovements(movementsRes.data || []);
+          setBatches(batchesRes.data?.data || []);
+          setMovements(movementsRes.data?.data || []);
         }
       } catch (err) {
         // Ignore aborted requests
@@ -378,7 +364,7 @@ export default function InventoryPage() {
               to="/products"
               className="inline-flex items-center px-3 py-1.5 border border-border text-xs font-medium rounded-lg text-primary bg-white hover:bg-background transition-colors"
             >
-              Manage Catalog
+              {canManageProducts ? 'Manage Catalog' : 'View Catalog'}
             </Link>
           </div>
         </div>
@@ -408,7 +394,7 @@ export default function InventoryPage() {
         )}
 
         {/* Metric Overview Cards */}
-        <InventoryOverview metrics={metrics} loading={loading} />
+        <InventoryOverview metrics={metrics} loading={loading} isOwner={isOwner} />
 
         {/* Stock List Table */}
         <div className="mb-8">
@@ -417,6 +403,7 @@ export default function InventoryPage() {
             loading={loading}
             error={error}
             onRetry={handleRefresh}
+            isOwner={isOwner}
           />
         </div>
 
@@ -428,6 +415,7 @@ export default function InventoryPage() {
             loading={loading}
             error={error}
             onRetry={handleRefresh}
+            isOwner={isOwner}
           />
         ) : (
           <div
@@ -449,6 +437,7 @@ export default function InventoryPage() {
           shopId={currentShop?.id}
           userId={user?.id}
           products={products}
+          isOwner={isOwner}
           onSuccess={() => {
             setSuccessFeedback('Stock received successfully. Inventory has been updated.');
             handleRefresh();

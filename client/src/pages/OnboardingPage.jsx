@@ -4,9 +4,19 @@ import { useShop } from '../context/ShopContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function OnboardingPage() {
-  const { createShop, hasShop, loadingShops } = useShop();
+  const { createShop, hasShop, loadingShops, currentMembership, memberships } = useShop();
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+
+  const isStaff =
+    currentMembership?.role === 'staff' ||
+    (memberships && memberships.some((m) => m.role === 'staff'));
+
+  React.useEffect(() => {
+    if (!loadingShops && hasShop && isStaff) {
+      navigate('/', { replace: true });
+    }
+  }, [loadingShops, hasShop, isStaff, navigate]);
 
   const [name, setName] = useState('');
   const [error, setError] = useState(null);

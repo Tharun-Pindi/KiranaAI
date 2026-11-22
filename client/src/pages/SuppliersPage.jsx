@@ -6,7 +6,8 @@ import SupplierProductsModal from "../components/suppliers/SupplierProductsModal
 import { Pencil, Trash2 } from 'lucide-react';
 
 export default function SuppliersPage() {
-  const { currentShop, hasPermission } = useShop();
+  const { currentShop, currentMembership, hasPermission } = useShop();
+  const isOwner = currentMembership?.role === 'owner';
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState(null);
   const [isAssocModalOpen, setIsAssocModalOpen] = useState(false);
@@ -286,6 +287,7 @@ export default function SuppliersPage() {
         onClose={closeAssocModal}
         supplier={assocSupplier}
         shopId={currentShop?.id}
+        isOwner={isOwner}
         canManage={hasPermission('suppliers', 'manage')}
       />
     </div>

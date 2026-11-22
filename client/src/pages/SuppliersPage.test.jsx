@@ -31,8 +31,52 @@ describe('SuppliersPage', () => {
     vi.clearAllMocks();
     useShop.mockReturnValue({
       currentShop: mockShop,
+      currentMembership: membership,
       hasPermission: vi.fn(() => true),
     });
+  });
+
+  test('uses the current staff membership to hide supplier costs', async () => {
+    const supplier = {
+      id: 'supplier-1',
+      name: 'Acme',
+      is_active: true,
+    };
+    useShop.mockReturnValue({
+      currentShop: mockShop,
+      currentMembership: { role: 'staff' },
+      hasPermission: vi.fn(() => true),
+    });
+    apiClient.get.mockImplementation((url) => {
+      if (url.startsWith('/suppliers?')) {
+        return Promise.resolve({ data: { data: [supplier] } });
+      }
+      if (url.includes(`/suppliers/${supplier.id}/products`)) {
+        return Promise.resolve({
+          data: {
+            data: [{
+              id: 'assoc-1',
+              product_id: 'prod-1',
+              last_purchase_cost: 10.5,
+            }],
+          },
+        });
+      }
+      if (url.startsWith('/products?')) {
+        return Promise.resolve({
+          data: { data: [{ id: 'prod-1', name: 'Product One', is_archived: false }] },
+        });
+      }
+      return Promise.reject(new Error('Unknown URL'));
+    });
+
+    render(<SuppliersPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage products' }));
+
+    await screen.findByText('Product One');
+    expect(screen.queryByText('Last Purchase Cost')).not.toBeInTheDocument();
+    expect(screen.queryByText('10.5')).not.toBeInTheDocument();
+    expect(screen.queryByText('Last Purchase Cost (optional)')).not.toBeInTheDocument();
   });
 
   test('displays supplier list from API', async () => {

@@ -19,6 +19,7 @@ function renderWithAuth(ui, authValue = {}, initialEntries = ['/']) {
     signIn: vi.fn(),
     signUp: vi.fn(),
     signOut: vi.fn(),
+    resetPasswordForEmail: vi.fn().mockResolvedValue({}),
     ...authValue,
   };
 
@@ -93,6 +94,32 @@ describe('LoginPage', () => {
         password: 'password123',
       });
     });
+  });
+
+  it('opens forgot password modal and triggers password recovery email', async () => {
+    const resetPasswordMock = vi.fn().mockResolvedValue({});
+    renderWithAuth(<LoginPage />, { resetPasswordForEmail: resetPasswordMock }, ['/login']);
+
+    fireEvent.click(screen.getByTestId('forgot-password-link'));
+
+    expect(screen.getByTestId('forgot-password-modal')).toBeInTheDocument();
+    expect(screen.getByText('Reset Your Password')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId('forgot-email-input'), {
+      target: { value: 'user@kirana.store' },
+    });
+
+    fireEvent.click(screen.getByTestId('send-reset-link-btn'));
+
+    await waitFor(() => {
+      expect(resetPasswordMock).toHaveBeenCalledWith('user@kirana.store', {
+        redirectTo: expect.stringContaining('/reset-password'),
+      });
+    });
+
+    expect(await screen.findByTestId('forgot-password-success')).toHaveTextContent(
+      'password reset link has been sent'
+    );
   });
 });
 

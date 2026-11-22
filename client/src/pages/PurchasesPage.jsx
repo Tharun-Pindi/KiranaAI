@@ -17,7 +17,8 @@ import PurchaseDetailsModal from '../components/purchases/PurchaseDetailsModal.j
 import ReceivePurchaseModal from '../components/purchases/ReceivePurchaseModal.jsx';
 
 export default function PurchasesPage() {
-  const { currentShop, hasPermission } = useShop();
+  const { currentShop, currentMembership, hasPermission } = useShop();
+  const isOwner = currentMembership?.role === 'owner';
   const { user } = useAuth();
 
   const [purchases, setPurchases] = useState([]);
@@ -36,9 +37,9 @@ export default function PurchasesPage() {
   // Stale request guard
   const requestIdRef = useRef(0);
 
-  const canCreate = hasPermission('purchases', 'create');
-  const canReceive = hasPermission('inventory', 'receive');
-  const canViewPurchases = hasPermission('purchases', 'view');
+  const canCreate = hasPermission ? hasPermission('purchases', 'create') : false;
+  const canReceive = hasPermission ? hasPermission('inventory', 'receive') : false;
+  const canViewPurchases = hasPermission ? hasPermission('purchases', 'view') : false;
 
   const fetchPurchases = useCallback(async () => {
     if (!currentShop?.id) {
@@ -203,6 +204,7 @@ export default function PurchasesPage() {
                 type="button"
                 onClick={() => setIsCreateOpen(true)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white text-xs font-medium rounded-xl hover:bg-primary-dark transition-colors shadow-sm"
+                data-testid="create-purchase-btn"
               >
                 <Plus className="w-4 h-4" />
                 New Purchase Order
@@ -296,7 +298,7 @@ export default function PurchasesPage() {
                     <th className="px-5 py-3">PO Number</th>
                     <th className="px-5 py-3">Supplier</th>
                     <th className="px-5 py-3">Order Date</th>
-                    <th className="px-5 py-3 text-right">Total Amount</th>
+                    {isOwner && <th className="px-5 py-3 text-right">Total Amount</th>}
                     <th className="px-5 py-3">Status</th>
                     <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
@@ -313,9 +315,11 @@ export default function PurchasesPage() {
                       <td className="px-5 py-3.5 text-secondary">
                         {new Date(po.ordered_at).toLocaleDateString()}
                       </td>
-                      <td className="px-5 py-3.5 text-right font-bold text-accent">
-                        ₹{Number(po.total_amount).toFixed(2)}
-                      </td>
+                      {isOwner && (
+                        <td className="px-5 py-3.5 text-right font-bold text-accent">
+                          ₹{Number(po.total_amount).toFixed(2)}
+                        </td>
+                      )}
                       <td className="px-5 py-3.5">
                         {getStatusBadge(po.status)}
                       </td>
@@ -358,6 +362,7 @@ export default function PurchasesPage() {
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         shopId={currentShop?.id}
+        isOwner={isOwner}
         onSuccess={() => {
           fetchPurchases();
         }}
@@ -368,6 +373,7 @@ export default function PurchasesPage() {
         onClose={() => setDetailsPurchaseId(null)}
         purchaseId={detailsPurchaseId}
         shopId={currentShop?.id}
+        isOwner={isOwner}
         canReceive={canReceive}
         canUploadAttachments={canReceive}
         canViewAttachments={canViewPurchases}

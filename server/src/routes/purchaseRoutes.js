@@ -69,8 +69,10 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
     authorizePurchasePermission(serviceClient, 'view'),
     asyncHandler(async (req, res) => {
       const shopId = req.query.shop_id;
-      const client = getReadClient(req);
-      const data = await getPurchases(client, shopId);
+      const role = req.purchaseAccess?.role || 'staff';
+      // Use serviceClient to guarantee read access after revoking authenticated SELECT,
+      // and filter fields via role in getPurchases
+      const data = await getPurchases(serviceClient, shopId, role);
       return res.json({ success: true, data });
     }),
   );
@@ -85,8 +87,10 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
     asyncHandler(async (req, res) => {
       const { purchaseId } = req.params;
       const shopId = req.query.shop_id;
-      const client = getReadClient(req);
-      const data = await getPurchase(client, shopId, purchaseId);
+      const role = req.purchaseAccess?.role || 'staff';
+      // Use serviceClient to guarantee read access after revoking authenticated SELECT,
+      // and filter fields via role in getPurchase
+      const data = await getPurchase(serviceClient, shopId, purchaseId, role);
       return res.json({ success: true, data });
     }),
   );
@@ -99,11 +103,73 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
     authorizePurchasePermission(serviceClient, 'create'),
     asyncHandler(async (req, res) => {
       const actorUserId = req.auth.userId;
+      const role = req.purchaseAccess?.role || 'staff';
+      const body = req.body;
+
+      if (role === 'owner') {
+        for (const item of body.items) {
+          if (
+            item.unit_cost === undefined ||
+            item.unit_cost === null ||
+            typeof item.unit_cost !== 'number' ||
+            Number.isNaN(item.unit_cost) ||
+            item.unit_cost < 0
+          ) {
+            throw new ApiError(400, 'unit_cost_missing', 'Each purchase item must have a valid nonnegative numeric unit_cost');
+          }
+        }
+      } else {
+        // Staff cannot supply unit_cost or line_total
+        for (const item of body.items) {
+          if (Object.prototype.hasOwnProperty.call(item, 'unit_cost')) {
+            throw new ApiError(403, 'unit_cost_forbidden', 'Staff cannot supply unit_cost');
+          }
+          if (Object.prototype.hasOwnProperty.call(item, 'line_total')) {
+            throw new ApiError(403, 'line_total_forbidden', 'Staff cannot supply line_total');
+          }
+        }
+
+        // Derive costs server-side from product's configured purchase cost
+        const productIds = body.items.map((i) => i.product_id);
+        const { data: products, error: prodErr } = await serviceClient
+          .from('products')
+          .select('id, purchase_cost, purchase_cost_configured')
+          .in('id', productIds)
+          .eq('shop_id', body.shop_id);
+
+        if (prodErr) {
+          throw new ApiError(500, 'database_error', 'Failed to retrieve products for cost verification');
+        }
+
+        const productMap = new Map((products || []).map((p) => [p.id, p]));
+
+        for (const item of body.items) {
+          const product = productMap.get(item.product_id);
+          if (!product) {
+            throw new ApiError(404, 'resource_not_found', `Product ${item.product_id} not found in this shop`);
+          }
+          if (!product.purchase_cost_configured) {
+            throw new ApiError(
+              409,
+              'product_cost_not_configured',
+              `Product "${item.product_id}" purchase cost has not been configured by an owner`,
+            );
+          }
+          item.unit_cost = product.purchase_cost;
+        }
+      }
+
       const data = await createPurchaseOrder(
         serviceClient,
-        req.body,
+        body,
         actorUserId,
       );
+
+      if (role !== 'owner' && data && typeof data === 'object') {
+        const { total_amount, ...safeData } = data;
+        return res.status(201).json({ success: true, data: safeData });
+      }
+
       return res.status(201).json({ success: true, data });
     }),
   );

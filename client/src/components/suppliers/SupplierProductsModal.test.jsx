@@ -94,6 +94,7 @@ describe("SupplierProductsModal", () => {
         supplier={mockSupplier}
         shopId={mockShopId}
         canManage={true}
+        isOwner={true}
       />
     );
 
@@ -102,6 +103,43 @@ describe("SupplierProductsModal", () => {
     expect(screen.getByText("10.5")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByText("Yes")).toBeInTheDocument();
+    expect(screen.getByText("Last Purchase Cost (optional)")).toBeInTheDocument();
+  });
+
+  test("hides staff costs and omits last_purchase_cost from association requests", async () => {
+    apiClient.get.mockResolvedValueOnce({ data: { data: mockAssociations() } });
+    apiClient.get.mockResolvedValueOnce({ data: { data: mockProducts() } });
+    apiClient.get.mockResolvedValueOnce({ data: { data: mockAssociations() } });
+    apiClient.post.mockResolvedValueOnce({});
+
+    render(
+      <SupplierProductsModal
+        isOpen={true}
+        onClose={() => {}}
+        supplier={mockSupplier}
+        shopId={mockShopId}
+        canManage={true}
+        isOwner={false}
+      />
+    );
+
+    await waitFor(() => screen.getByText("Product One (SKU SKU1)"));
+    expect(screen.queryByText("Last Purchase Cost")).not.toBeInTheDocument();
+    expect(screen.queryByText("10.5")).not.toBeInTheDocument();
+    expect(screen.queryByText("Last Purchase Cost (optional)")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getAllByRole("combobox").slice(-1)[0], {
+      target: { value: "prod-2" },
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: /Add Association/i }).slice(-1)[0]);
+
+    await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledWith(
+        `/suppliers/${mockSupplier.id}/products?shop_id=${mockShopId}`,
+        { shop_id: mockShopId, product_id: "prod-2" }
+      );
+    });
+    expect(apiClient.post.mock.calls[0][1]).not.toHaveProperty("last_purchase_cost");
   });
 
   test("shows loading, empty and error states", async () => {
@@ -194,6 +232,7 @@ describe("SupplierProductsModal", () => {
         supplier={mockSupplier}
         shopId={mockShopId}
         canManage={true}
+        isOwner={true}
       />
     );
 
@@ -229,6 +268,7 @@ describe("SupplierProductsModal", () => {
         supplier={mockSupplier}
         shopId={mockShopId}
         canManage={true}
+        isOwner={true}
       />
     );
 
@@ -251,6 +291,7 @@ describe("SupplierProductsModal", () => {
         supplier={mockSupplier}
         shopId={mockShopId}
         canManage={true}
+        isOwner={true}
       />
     );
     await waitFor(() => screen.getByLabelText(/Product \*/i));

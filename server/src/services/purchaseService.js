@@ -3,7 +3,8 @@ import { ApiError } from '../errors/ApiError.js';
 /**
  * List purchase orders for a shop.
  */
-export async function getPurchases(client, shopId) {
+export async function getPurchases(client, shopId, role = 'staff') {
+  const isOwner = role === 'owner';
   const { data, error } = await client
     .from('purchases')
     .select(`
@@ -12,7 +13,7 @@ export async function getPurchases(client, shopId) {
       supplier_id,
       purchase_order_number,
       status,
-      total_amount,
+      ${isOwner ? 'total_amount,' : ''}
       notes,
       ordered_at,
       created_by,
@@ -33,7 +34,8 @@ export async function getPurchases(client, shopId) {
 /**
  * Get purchase order details, line items, and receipt history.
  */
-export async function getPurchase(client, shopId, purchaseId) {
+export async function getPurchase(client, shopId, purchaseId, role = 'staff') {
+  const isOwner = role === 'owner';
   const { data: purchase, error: purchaseError } = await client
     .from('purchases')
     .select(`
@@ -42,7 +44,7 @@ export async function getPurchase(client, shopId, purchaseId) {
       supplier_id,
       purchase_order_number,
       status,
-      total_amount,
+      ${isOwner ? 'total_amount,' : ''}
       notes,
       ordered_at,
       created_by,
@@ -72,8 +74,7 @@ export async function getPurchase(client, shopId, purchaseId) {
       product_id,
       ordered_quantity,
       received_quantity,
-      unit_cost,
-      line_total,
+      ${isOwner ? 'unit_cost, line_total,' : ''}
       created_at,
       updated_at,
       product:products(id, name, sku, unit)
@@ -106,7 +107,7 @@ export async function getPurchase(client, shopId, purchaseId) {
         product_id,
         product_batch_id,
         quantity_received,
-        unit_cost,
+        ${isOwner ? 'unit_cost,' : ''}
         created_at
       )
     `)

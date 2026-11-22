@@ -136,7 +136,8 @@ export function createSupplierRouter({ authClient, serviceClient }) {
     asyncHandler(async (req, res) => {
       const { supplierId } = req.params;
       const shopId = req.query.shop_id;
-      const data = await listSupplierProducts(serviceClient, shopId, supplierId);
+      const role = req.supplierAccess?.role || 'staff';
+      const data = await listSupplierProducts(serviceClient, shopId, supplierId, role);
       return res.json({ success: true, data });
     })
   );
@@ -151,7 +152,11 @@ export function createSupplierRouter({ authClient, serviceClient }) {
     authorizeSupplierPermission(serviceClient),
     asyncHandler(async (req, res) => {
       const { supplierId } = req.params;
-      const data = await createSupplierProduct(serviceClient, req.body, supplierId);
+      const role = req.supplierAccess?.role || 'staff';
+      if (role !== 'owner' && Object.prototype.hasOwnProperty.call(req.body, 'last_purchase_cost')) {
+        throw new ApiError(403, 'last_purchase_cost_forbidden', 'Staff cannot supply last_purchase_cost');
+      }
+      const data = await createSupplierProduct(serviceClient, req.body, supplierId, role);
       return res.status(201).json({ success: true, data });
     })
   );
@@ -168,7 +173,11 @@ export function createSupplierRouter({ authClient, serviceClient }) {
     asyncHandler(async (req, res) => {
       const { supplierId, productId } = req.params;
       const shopId = req.query.shop_id;
-      const data = await updateSupplierProduct(serviceClient, shopId, supplierId, productId, req.body);
+      const role = req.supplierAccess?.role || 'staff';
+      if (role !== 'owner' && Object.prototype.hasOwnProperty.call(req.body, 'last_purchase_cost')) {
+        throw new ApiError(403, 'last_purchase_cost_forbidden', 'Staff cannot supply last_purchase_cost');
+      }
+      const data = await updateSupplierProduct(serviceClient, shopId, supplierId, productId, req.body, role);
       return res.json({ success: true, data });
     })
   );
@@ -184,7 +193,8 @@ export function createSupplierRouter({ authClient, serviceClient }) {
     asyncHandler(async (req, res) => {
       const { supplierId, productId } = req.params;
       const shopId = req.query.shop_id;
-      const data = await deleteSupplierProduct(serviceClient, shopId, supplierId, productId);
+      const role = req.supplierAccess?.role || 'staff';
+      const data = await deleteSupplierProduct(serviceClient, shopId, supplierId, productId, role);
       return res.json({ success: true, data });
     })
   );

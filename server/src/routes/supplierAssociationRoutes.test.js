@@ -194,7 +194,7 @@ const client = mockServiceClient({ shopResult: { owner_id: ownerId } });
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data).toEqual(listData);
-    expect(listSupplierProducts).toHaveBeenCalledWith(expect.any(Object), shopId, supplierId);
+    expect(listSupplierProducts).toHaveBeenCalledWith(expect.any(Object), shopId, supplierId, 'owner');
   });
 
   it('POST /:supplierId/products – creates association (201)', async () => {
@@ -241,7 +241,7 @@ const client = mockServiceClient({ shopResult: { owner_id: ownerId } });
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
     expect(res.body.data).toEqual(created);
-    expect(createSupplierProduct).toHaveBeenCalledWith(expect.any(Object), payload, supplierId);
+    expect(createSupplierProduct).toHaveBeenCalledWith(expect.any(Object), payload, supplierId, 'owner');
   });
 
   it('PATCH /:supplierId/products/:productId – updates association', async () => {
@@ -295,6 +295,7 @@ const client = mockServiceClient({ shopResult: { owner_id: ownerId } });
       supplierId,
       productId,
       updates,
+      'owner',
     );
   });
 
@@ -346,6 +347,7 @@ const client = mockServiceClient({ shopResult: { owner_id: ownerId } });
       shopId,
       supplierId,
       productId,
+      'owner',
     );
   });
 });

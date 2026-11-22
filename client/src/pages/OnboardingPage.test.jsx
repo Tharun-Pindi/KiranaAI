@@ -143,4 +143,15 @@ describe('OnboardingPage', () => {
       '/'
     );
   });
+
+  it('automatically redirects staff members with active shop membership to dashboard', async () => {
+    renderOnboarding({
+      shopValue: {
+        hasShop: true,
+        currentMembership: { role: 'staff' },
+      },
+    });
+
+    expect(await screen.findByText('Dashboard Destination')).toBeInTheDocument();
+  });
 });
