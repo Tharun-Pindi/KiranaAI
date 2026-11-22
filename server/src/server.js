@@ -21,6 +21,7 @@ const app = createApp({
   clientUrl: env.clientUrl,
   supabaseUrl: env.supabaseUrl,
   supabaseAnonKey: env.supabaseAnonKey,
+  cronSecret: env.cronSecret,
 });
 
 app.listen(env.port, () => {

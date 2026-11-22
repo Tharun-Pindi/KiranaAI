@@ -9,6 +9,7 @@ import { createPurchaseRouter } from './routes/purchaseRoutes.js';
 import { createSalesRouter } from './routes/salesRoutes.js';
 import { createShopRouter } from './routes/shopRoutes.js';
 import { createSupplierRouter } from './routes/supplierRoutes.js';
+import { createHealthRouter } from './routes/healthRoutes.js';
 
 export function createApp({
   authClient,
@@ -18,6 +19,7 @@ export function createApp({
   supabaseAnonKey,
   getUserClient,
   storage: customStorage,
+  cronSecret,
 }) {
   const app = express();
 
@@ -28,6 +30,7 @@ export function createApp({
   app.get('/api/v1/health', (req, res) => {
     res.json({ success: true, message: 'KiranaAI API is running' });
   });
+  app.use('/api/v1/health', createHealthRouter({ serviceClient, cronSecret }));
 
   const shopRouter = createShopRouter({
     authClient,

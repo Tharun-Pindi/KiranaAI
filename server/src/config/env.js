@@ -15,6 +15,7 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url(),
   SUPABASE_ANON_KEY: z.string().min(1),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+  CRON_SECRET: z.string().trim().min(1).optional(),
 });
 
 export function loadEnv(source = process.env) {
@@ -37,5 +38,6 @@ export function loadEnv(source = process.env) {
     supabaseUrl: result.data.SUPABASE_URL,
     supabaseAnonKey: result.data.SUPABASE_ANON_KEY,
     supabaseServiceRoleKey: result.data.SUPABASE_SERVICE_ROLE_KEY,
+    cronSecret: result.data.CRON_SECRET,
   };
 }
