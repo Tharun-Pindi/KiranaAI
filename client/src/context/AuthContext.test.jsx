@@ -50,6 +50,46 @@ describe('AuthContext', () => {
     expect(screen.getByTestId('has-session')).toHaveTextContent('yes');
   });
 
+  it('waits for Supabase URL callback initialization before restoring session', async () => {
+    let finishInitialization;
+    const initializeSpy = vi
+      .spyOn(supabase.auth, 'initialize')
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishInitialization = resolve;
+        })
+      );
+    const getSessionSpy = vi.spyOn(supabase.auth, 'getSession').mockResolvedValueOnce({
+      data: { session: { user: { id: 'usr-recovery', email: 'recovery@kirana.store' } } },
+      error: null,
+    });
+    vi.spyOn(supabase.auth, 'onAuthStateChange').mockReturnValueOnce({
+      data: { subscription: { unsubscribe: vi.fn() } },
+    });
+
+    function TestComponent() {
+      const { loading, user } = useAuth();
+      return <div>{loading ? 'Initializing...' : user?.email}</div>;
+    }
+
+    render(
+      <AuthProvider>
+        <TestComponent />
+      </AuthProvider>
+    );
+
+    expect(screen.getByText('Initializing...')).toBeInTheDocument();
+    expect(initializeSpy).toHaveBeenCalledOnce();
+    expect(getSessionSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finishInitialization({ error: null });
+    });
+
+    expect(await screen.findByText('recovery@kirana.store')).toBeInTheDocument();
+    expect(getSessionSpy).toHaveBeenCalledOnce();
+  });
+
   it('cleans up onAuthStateChange subscription on unmount', async () => {
     const unsubscribeMock = vi.fn();
     vi.spyOn(supabase.auth, 'onAuthStateChange').mockReturnValueOnce({

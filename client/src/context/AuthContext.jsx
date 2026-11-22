@@ -14,15 +14,36 @@ import {
 
 export const AuthContext = createContext(null);
 
+const recoveryCallbackAtStartup = (() => {
+  if (typeof window === 'undefined') return null;
+
+  const url = new window.URL(window.location.href);
+  const hashParams = new window.URLSearchParams(url.hash.slice(1));
+  const queryType = url.searchParams.get('type');
+  const hashType = hashParams.get('type');
+  const hasRecoveryTokens =
+    (url.searchParams.get('access_token') && url.searchParams.get('refresh_token')) ||
+    (hashParams.get('access_token') && hashParams.get('refresh_token'));
+
+  if (url.pathname.endsWith('/reset-password') && url.searchParams.has('code')) {
+    return 'pkce';
+  }
+  if ((queryType === 'recovery' || hashType === 'recovery') && hasRecoveryTokens) {
+    return 'implicit';
+  }
+  return null;
+})();
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [initializationError, setInitializationError] = useState(null);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
-    let initialSessionResolved = false;
 
     const {
       data: { subscription },
@@ -37,45 +58,74 @@ export function AuthProvider({ children }) {
       ) {
         setSession(currentSession ?? null);
         setUser(currentSession?.user ?? null);
-        setLoading(false);
+        if (event === 'PASSWORD_RECOVERY') {
+          setIsPasswordRecovery(true);
+        } else if (event === 'SIGNED_IN') {
+          setIsPasswordRecovery(false);
+        }
       } else if (event === 'SIGNED_OUT') {
         setSession(null);
         setUser(null);
-        setLoading(false);
+        setIsPasswordRecovery(false);
       } else if (event === 'INITIAL_SESSION') {
         if (currentSession) {
           setSession(currentSession);
           setUser(currentSession.user ?? null);
-          initialSessionResolved = true;
-          setLoading(false);
         }
       }
     });
 
-    supabase.auth
-      .getSession()
-      .then(({ data, error: sessionError }) => {
+    const initializeAuth = async () => {
+      try {
+        const { error: callbackError } = await supabase.auth.initialize();
+        if (isMounted && callbackError) {
+          setInitializationError(callbackError.message);
+        } else if (isMounted && recoveryCallbackAtStartup) {
+          const currentUrl = new window.URL(window.location.href);
+          const currentHash = new window.URLSearchParams(currentUrl.hash.slice(1));
+          const callbackWasConsumed =
+            recoveryCallbackAtStartup === 'pkce'
+              ? !currentUrl.searchParams.has('code')
+              : !(
+                  currentUrl.searchParams.has('access_token') ||
+                  currentUrl.searchParams.has('refresh_token') ||
+                  currentHash.has('access_token') ||
+                  currentHash.has('refresh_token')
+                );
+          if (callbackWasConsumed) {
+            setIsPasswordRecovery(true);
+          }
+        }
+      } catch (err) {
+        if (isMounted) {
+          setInitializationError(err?.message || 'Failed to initialize authentication');
+        }
+      }
+
+      try {
+        const { data, error: sessionError } = await supabase.auth.getSession();
         if (!isMounted) return;
         if (sessionError) {
           setError(sessionError.message);
         } else if (data?.session) {
           setSession(data.session);
           setUser(data.session.user ?? null);
-        } else if (!initialSessionResolved) {
+        } else {
           setSession(null);
           setUser(null);
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         if (isMounted) {
           setError(err?.message || 'Failed to restore session');
         }
-      })
-      .finally(() => {
+      } finally {
         if (isMounted) {
           setLoading(false);
         }
-      });
+      }
+    };
+
+    initializeAuth();
 
     return () => {
       isMounted = false;
@@ -158,6 +208,7 @@ export function AuthProvider({ children }) {
 
     setSession(null);
     setUser(null);
+    setIsPasswordRecovery(false);
   }, []);
 
   const updatePassword = useCallback(async (newPassword) => {
@@ -177,6 +228,7 @@ export function AuthProvider({ children }) {
     if (data?.user) {
       setUser(data.user);
     }
+    setIsPasswordRecovery(false);
 
     return data;
   }, []);
@@ -243,6 +295,8 @@ export function AuthProvider({ children }) {
       session,
       loading,
       error,
+      initializationError,
+      isPasswordRecovery,
       signUp,
       signIn,
       signOut,
@@ -257,6 +311,8 @@ export function AuthProvider({ children }) {
       session,
       loading,
       error,
+      initializationError,
+      isPasswordRecovery,
       signUp,
       signIn,
       signOut,

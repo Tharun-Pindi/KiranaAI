@@ -18,9 +18,9 @@ export default function ResetPasswordPage() {
     user,
     session,
     loading: authLoading,
+    initializationError,
+    isPasswordRecovery,
     updatePassword,
-    exchangeCodeForSession,
-    setSessionDirect,
   } = useAuth();
   const navigate = useNavigate();
 
@@ -43,18 +43,22 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     if (verifiedRef.current) return;
 
-    const verifyRecovery = async () => {
-      const searchParams = new URLSearchParams(window.location.search);
+    const verifyRecovery = () => {
+      const searchParams = new window.URLSearchParams(window.location.search);
       const hashString = window.location.hash.startsWith('#')
         ? window.location.hash.substring(1)
         : window.location.hash;
-      const hashParams = new URLSearchParams(hashString);
+      const hashParams = new window.URLSearchParams(hashString);
 
       // Check for errors
       const urlError = searchParams.get('error') || hashParams.get('error');
       const urlErrorCode = searchParams.get('error_code') || hashParams.get('error_code');
       const urlErrorDescription =
         searchParams.get('error_description') || hashParams.get('error_description');
+
+      if (authLoading) {
+        return;
+      }
 
       if (urlError || urlErrorCode) {
         verifiedRef.current = true;
@@ -66,84 +70,31 @@ export default function ResetPasswordPage() {
         return;
       }
 
-      // Handle PKCE code
-      const code = searchParams.get('code');
-      if (code) {
+      const activeSession = session?.user ? session : null;
+
+      if (initializationError) {
         verifiedRef.current = true;
-        try {
-          if (exchangeCodeForSession) {
-            await exchangeCodeForSession(code);
-          } else if (supabase?.auth?.exchangeCodeForSession) {
-            const { error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
-            if (exchangeErr) throw exchangeErr;
-          }
-          setStatus('ready');
-          return;
-        } catch (err) {
-          setStatus('error');
-          setErrorMessage(
-            err?.message || 'Failed to verify recovery code. Please request a new password reset.'
-          );
-          return;
-        }
+        setStatus('error');
+        setErrorMessage(initializationError);
+        return;
       }
 
-      // Handle hash tokens
-      const accessToken = hashParams.get('access_token');
-      const refreshToken = hashParams.get('refresh_token');
-      if (accessToken && refreshToken) {
-        verifiedRef.current = true;
-        try {
-          if (setSessionDirect) {
-            await setSessionDirect({ access_token: accessToken, refresh_token: refreshToken });
-          } else if (supabase?.auth?.setSession) {
-            const { error: sessionErr } = await supabase.auth.setSession({
-              access_token: accessToken,
-              refresh_token: refreshToken,
-            });
-            if (sessionErr) throw sessionErr;
-          }
-          setStatus('ready');
-          return;
-        } catch (err) {
-          setStatus('error');
-          setErrorMessage(
-            err?.message || 'Failed to authenticate recovery session from link.'
-          );
-          return;
-        }
-      }
-
-      // Existing session
-      if (session?.user || user) {
+      if (activeSession && isPasswordRecovery) {
         verifiedRef.current = true;
         setStatus('ready');
         return;
       }
 
-      if (authLoading) {
-        return;
-      }
-
-      // Fallback getSession()
-      try {
-        const { data } = await supabase.auth.getSession();
-        if (data?.session?.user) {
-          verifiedRef.current = true;
-          setStatus('ready');
-          return;
-        }
-      } catch {}
-
       verifiedRef.current = true;
       setStatus('error');
       setErrorMessage(
-        'No active password recovery link detected. Please request a password reset from the sign-in page.'
+        initializationError ||
+          'No active password recovery link detected. Please request a password reset from the sign-in page.'
       );
     };
 
     verifyRecovery();
-  }, [authLoading, session, user, exchangeCodeForSession, setSessionDirect]);
+  }, [authLoading, initializationError, isPasswordRecovery, session]);
 
   const validate = () => {
     const errs = {};
