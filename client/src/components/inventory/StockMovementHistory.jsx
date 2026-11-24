@@ -120,6 +120,11 @@ export default function StockMovementHistory({
           </span>
         );
       case 'manual_adjustment':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+            {label}
+          </span>
+        );
       case 'stock_reconciliation':
       default:
         return (
