@@ -77,7 +77,7 @@ CREATE TABLE public.shop_invitations (
         CONSTRAINT shop_invitations_status_check CHECK (status IN ('pending', 'accepted', 'revoked', 'expired')),
     expires_at timestamptz NOT NULL,
     invited_by uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
-    accepted_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+    accepted_by uuid REFERENCES public.profiles(id) ON DELETE RESTRICT,
     accepted_at timestamptz,
     revoked_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT pg_catalog.now(),

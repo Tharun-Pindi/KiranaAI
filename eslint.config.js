@@ -1,3 +1,5 @@
+﻿import globals from "globals";
+import reactHooks from "eslint-plugin-react-hooks";
 
 export default [
   {
@@ -35,6 +37,28 @@ export default [
       "valid-typeof": "error",
       "no-dupe-keys": "error",
       "no-constant-condition": "error"
+    }
+  },
+  {
+    files: ["client/**/*.js", "client/**/*.jsx"],
+    languageOptions: {
+      globals: globals.browser
+    },
+    plugins: {
+      "react-hooks": reactHooks
+    },
+    rules: {
+      "react-hooks/exhaustive-deps": "warn"
+    }
+  },
+  {
+    files: ["client/**/*.test.js", "client/**/*.test.jsx"],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+        ...globals.vitest
+      }
     }
   },
   {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { X, AlertCircle, CheckCircle } from "lucide-react";
 import { apiClient } from "../../lib/api";
 
@@ -50,7 +50,7 @@ export default function SupplierProductsModal({
     setFormError(null);
   };
 
-  const fetchAssociations = async () => {
+  const fetchAssociations = useCallback(async () => {
     if (!shopId || !supplier?.id) return;
     const requestId = ++assocRequestIdRef.current;
     setLoadingAssoc(true);
@@ -77,9 +77,9 @@ export default function SupplierProductsModal({
         setLoadingAssoc(false);
       }
     }
-  };
+  }, [isOpen, shopId, supplier?.id]);
 
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     if (!shopId) return;
     const requestId = ++prodRequestIdRef.current;
     setLoadingProducts(true);
@@ -101,10 +101,13 @@ export default function SupplierProductsModal({
         setLoadingProducts(false);
       }
     }
-  };
+  }, [isOpen, shopId]);
 
   // ----- effect: load data when modal opens or when shop/supplier changes -----
   useEffect(() => {
+    const assocRequestIdRefForCleanup = assocRequestIdRef;
+    const prodRequestIdRefForCleanup = prodRequestIdRef;
+
     // Invalidate any prior requests when dependencies change or modal closes
     assocRequestIdRef.current++;
     prodRequestIdRef.current++;
@@ -116,10 +119,10 @@ export default function SupplierProductsModal({
     }
     // Cleanup on unmount or when deps change
     return () => {
-      assocRequestIdRef.current++;
-      prodRequestIdRef.current++;
+      assocRequestIdRefForCleanup.current++;
+      prodRequestIdRefForCleanup.current++;
     };
-  }, [isOpen, supplier?.id, shopId]);
+  }, [isOpen, supplier?.id, shopId, fetchAssociations, fetchProducts]);
 
   // ----- submission handler -----
   const handleAddAssociation = async (e) => {

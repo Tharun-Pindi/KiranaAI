@@ -37,6 +37,7 @@ export default function CreatePurchaseModal({
   useEffect(() => {
     if (!isOpen || !shopId) return;
 
+    const requestIdRefForCleanup = requestIdRef;
     const currentReqId = ++requestIdRef.current;
 
     setFormError(null);
@@ -99,7 +100,7 @@ export default function CreatePurchaseModal({
 
     return () => {
       // Invalidate on unmount or when dependencies change
-      requestIdRef.current++;
+      requestIdRefForCleanup.current++;
     };
   }, [isOpen, isOwner, shopId]);
 

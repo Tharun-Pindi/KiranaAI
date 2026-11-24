@@ -30,6 +30,7 @@ export default function CreateSaleModal({
   useEffect(() => {
     if (!isOpen || !shopId) return;
 
+    const requestIdRefForCleanup = requestIdRef;
     const currentReqId = ++requestIdRef.current;
 
     setLoadingProducts(true);
@@ -60,7 +61,7 @@ export default function CreateSaleModal({
       });
 
     return () => {
-      requestIdRef.current++;
+      requestIdRefForCleanup.current++;
     };
   }, [isOpen, shopId]);
 
