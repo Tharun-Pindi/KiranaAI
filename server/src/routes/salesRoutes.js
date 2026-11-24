@@ -41,6 +41,7 @@ export function createSalesRouter({
   authClient,
   serviceClient,
   getUserClient,
+  transactionalWriteLimiter = (req, res, next) => next(),
 }) {
   const router = Router();
 
@@ -124,7 +125,7 @@ export function createSalesRouter({
     validateUuidParam('shop_id', 'query'),
     authorizeSalesPermission(serviceClient, 'create'),
     asyncHandler(async (req, res) => {
-      const shopId = req.query.shop_id;
+      const shopId = req.salesAccess.shopId;
       const products = await getSaleProducts(serviceClient, shopId);
       return res.json({ success: true, data: products });
     }),
@@ -154,14 +155,16 @@ export function createSalesRouter({
   router.post(
     '/',
     authenticateUser(authClient),
+    transactionalWriteLimiter,
     validateBody(saleCreateSchema),
     authorizeSalesPermission(serviceClient, 'create'),
     asyncHandler(async (req, res) => {
       const actorUserId = req.auth.userId;
+      const shopId = req.salesAccess.shopId;
 
       const data = await createSale(
         serviceClient,
-        req.body,
+        { ...req.body, shop_id: shopId },
         actorUserId,
       );
 

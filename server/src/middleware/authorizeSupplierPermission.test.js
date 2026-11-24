@@ -64,7 +64,7 @@ describe('authorizeSupplierPermission middleware', () => {
     const mw = authorizeSupplierPermission(client);
     const err = await runMiddleware(mw, req);
     expect(err).toBeNull();
-    expect(req.supplierAccess).toEqual({ role: 'owner' });
+    expect(req.supplierAccess).toEqual({ role: 'owner', shopId: '33333333-3333-3333-3333-333333333333' });
   });
 
   test('staff read allowed, mutation denied without permission', async () => {
@@ -76,7 +76,7 @@ describe('authorizeSupplierPermission middleware', () => {
     const mw = authorizeSupplierPermission(client);
     const err = await runMiddleware(mw, req);
     expect(err).toBeNull();
-    expect(req.supplierAccess).toEqual({ role: 'staff' });
+    expect(req.supplierAccess).toEqual({ role: 'staff', shopId: '44444444-4444-4444-4444-444444444444' });
   });
 
   test('staff mutation allowed with manage true', async () => {
@@ -88,7 +88,7 @@ describe('authorizeSupplierPermission middleware', () => {
     const mw = authorizeSupplierPermission(client);
     const err = await runMiddleware(mw, req);
     expect(err).toBeNull();
-    expect(req.supplierAccess).toEqual({ role: 'staff' });
+    expect(req.supplierAccess).toEqual({ role: 'staff', shopId: '55555555-5555-5555-5555-555555555555' });
   });
 
   test('staff mutation denied without proper permission -> 403', async () => {

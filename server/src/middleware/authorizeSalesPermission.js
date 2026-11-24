@@ -1,4 +1,5 @@
 import { ApiError } from '../errors/ApiError.js';
+import { resolveShopId } from './resolveShopId.js';
 
 /**
  * Sales authorization middleware.
@@ -23,12 +24,10 @@ export function authorizeSalesPermission(serviceClient, requiredAction) {
       );
     }
 
-    const shopId = req.body?.shop_id || req.query?.shop_id;
+    const { shopId, error: shopIdError } = resolveShopId(req);
 
-    if (!shopId) {
-      return next(
-        new ApiError(400, 'invalid_request', 'shop_id is required'),
-      );
+    if (shopIdError) {
+      return next(shopIdError);
     }
 
     let shopResult;

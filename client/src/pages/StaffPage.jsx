@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   UserPlus,
@@ -11,6 +11,11 @@ import {
   Check,
   AlertTriangle,
   Users,
+  Mail,
+  RefreshCw,
+  Ban,
+  Clock,
+  Send,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useShop } from '../context/ShopContext.jsx';
@@ -81,6 +86,18 @@ export default function StaffPage() {
   const [error, setError] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
 
+  // Invitation States
+  const [invitationsList, setInvitationsList] = useState([]);
+  const [invitationsLoading, setInvitationsLoading] = useState(false);
+  const [invitationsError, setInvitationsError] = useState(null);
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteSelectedPermissions, setInviteSelectedPermissions] = useState({});
+  const [inviteFormError, setInviteFormError] = useState(null);
+  const [isInviteSubmitting, setIsInviteSubmitting] = useState(false);
+  const [resendingId, setResendingId] = useState(null);
+  const [revokingId, setRevokingId] = useState(null);
+
   // Modal States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState(null);
@@ -107,13 +124,34 @@ export default function StaffPage() {
     }
   }, [currentShop?.id]);
 
+  const fetchInvitations = useCallback(async () => {
+    if (!currentShop?.id) return;
+    setInvitationsLoading(true);
+    setInvitationsError(null);
+    try {
+      const response = await apiClient.get(`/shops/${currentShop.id}/invitations`);
+      if (response?.data) {
+        setInvitationsList(Array.isArray(response.data.data) ? response.data.data : []);
+      }
+    } catch (err) {
+      if (err?.response) {
+        const msg = err.response.data?.error?.message || err.message || 'Failed to load invitations';
+        setInvitationsError(msg);
+      }
+    } finally {
+      setInvitationsLoading(false);
+    }
+  }, [currentShop?.id]);
+
   useEffect(() => {
     if (isOwner && currentShop?.id) {
       fetchStaff();
+      fetchInvitations();
     } else if (!loadingShops && !isOwner) {
       setLoading(false);
+      setInvitationsLoading(false);
     }
-  }, [isOwner, currentShop?.id, loadingShops, fetchStaff]);
+  }, [isOwner, currentShop?.id, loadingShops, fetchStaff, fetchInvitations]);
 
   // Permission helpers
   const handleTogglePermission = (moduleKey, permKey) => {
@@ -141,6 +179,46 @@ export default function StaffPage() {
     );
 
     setSelectedPermissions((prev) => {
+      const next = { ...prev };
+      if (allChecked) {
+        delete next[mod.id];
+      } else {
+        const modObj = {};
+        for (const p of mod.permissions) {
+          modObj[p.key] = true;
+        }
+        next[mod.id] = modObj;
+      }
+      return next;
+    });
+  };
+
+  // Invitation Permission Helpers
+  const handleToggleInvitePermission = (moduleKey, permKey) => {
+    setInviteSelectedPermissions((prev) => {
+      const mod = prev[moduleKey] ? { ...prev[moduleKey] } : {};
+      if (mod[permKey]) {
+        delete mod[permKey];
+      } else {
+        mod[permKey] = true;
+      }
+
+      const next = { ...prev };
+      if (Object.keys(mod).length > 0) {
+        next[moduleKey] = mod;
+      } else {
+        delete next[moduleKey];
+      }
+      return next;
+    });
+  };
+
+  const handleToggleInviteModuleAll = (mod) => {
+    const allChecked = mod.permissions.every(
+      (p) => inviteSelectedPermissions[mod.id]?.[p.key] === true
+    );
+
+    setInviteSelectedPermissions((prev) => {
       const next = { ...prev };
       if (allChecked) {
         delete next[mod.id];
@@ -204,6 +282,81 @@ export default function StaffPage() {
       setFormError(msg);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  // Handle Send Invitation
+  const handleSendInviteSubmit = async (e) => {
+    e.preventDefault();
+    setInviteFormError(null);
+
+    const emailTrimmed = inviteEmail.trim().toLowerCase();
+    if (!emailTrimmed) {
+      setInviteFormError('Staff email address is required.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+      setInviteFormError('Please enter a valid email address.');
+      return;
+    }
+
+    setIsInviteSubmitting(true);
+    try {
+      const payload = {
+        email: emailTrimmed,
+        permissions: inviteSelectedPermissions,
+      };
+
+      const res = await apiClient.post(`/shops/${currentShop.id}/invitations`, payload);
+      if (res.data?.success) {
+        setSuccessMessage(`Invitation sent to ${emailTrimmed} successfully.`);
+        setIsInviteModalOpen(false);
+        setInviteEmail('');
+        setInviteSelectedPermissions({});
+        await fetchInvitations();
+      }
+    } catch (err) {
+      const msg = err?.response?.data?.error?.message || err?.message || 'Failed to send invitation';
+      setInviteFormError(msg);
+    } finally {
+      setIsInviteSubmitting(false);
+    }
+  };
+
+  // Handle Resend Invitation
+  const handleResendInvitation = async (invitationId, email) => {
+    setResendingId(invitationId);
+    setInvitationsError(null);
+    try {
+      const res = await apiClient.post(`/shops/${currentShop.id}/invitations/${invitationId}/resend`);
+      if (res.data?.success) {
+        setSuccessMessage(`Invitation resent to ${email || 'invitee'} successfully.`);
+        await fetchInvitations();
+      }
+    } catch (err) {
+      const msg = err?.response?.data?.error?.message || err?.message || 'Failed to resend invitation';
+      setInvitationsError(msg);
+    } finally {
+      setResendingId(null);
+    }
+  };
+
+  // Handle Revoke Invitation
+  const handleRevokeInvitation = async (invitationId, email) => {
+    setRevokingId(invitationId);
+    setInvitationsError(null);
+    try {
+      const res = await apiClient.post(`/shops/${currentShop.id}/invitations/${invitationId}/revoke`);
+      if (res.data?.success) {
+        setSuccessMessage(`Invitation for ${email || 'invitee'} revoked.`);
+        await fetchInvitations();
+      }
+    } catch (err) {
+      const msg = err?.response?.data?.error?.message || err?.message || 'Failed to revoke invitation';
+      setInvitationsError(msg);
+    } finally {
+      setRevokingId(null);
     }
   };
 
@@ -334,12 +487,26 @@ export default function StaffPage() {
             </div>
           </div>
 
-          <div className="flex w-full lg:w-auto">
+          <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
+            <button
+              type="button"
+              data-testid="invite-staff-button"
+              onClick={() => {
+                setInviteEmail('');
+                setInviteSelectedPermissions({});
+                setInviteFormError(null);
+                setIsInviteModalOpen(true);
+              }}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center w-full sm:w-auto whitespace-nowrap rounded-lg bg-accent px-3.5 py-2.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-[#126b4a] focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 lg:min-h-0 lg:py-1.5"
+            >
+              <Mail className="w-4 h-4 mr-1.5" />
+              Invite Staff
+            </button>
             <button
               type="button"
               data-testid="add-staff-button"
               onClick={openAddModal}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center w-full sm:w-auto whitespace-nowrap rounded-lg bg-accent px-3.5 py-2.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-[#126b4a] focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 lg:min-h-0 lg:py-1.5"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center w-full sm:w-auto whitespace-nowrap rounded-lg border border-border bg-white px-3.5 py-2.5 text-xs font-medium text-primary shadow-sm transition-colors hover:bg-background focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 lg:min-h-0 lg:py-1.5"
             >
               <UserPlus className="w-4 h-4 mr-1.5" />
               Add Staff Member
@@ -528,6 +695,193 @@ export default function StaffPage() {
             </div>
           </div>
         )}
+
+        {/* Invitations Section */}
+        <div className="mt-10" data-testid="invitations-section">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+            <div>
+              <h2 className="text-base font-semibold text-primary">Pending & Recent Invitations</h2>
+              <p className="text-sm text-secondary mt-0.5">
+                Staff invitation links sent via email. Access is granted only when the recipient explicitly accepts.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="section-invite-button"
+              onClick={() => {
+                setInviteEmail('');
+                setInviteSelectedPermissions({});
+                setInviteFormError(null);
+                setIsInviteModalOpen(true);
+              }}
+              className="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-accent text-white hover:bg-[#126b4a] text-xs font-medium shadow-sm transition-colors self-start sm:self-auto"
+            >
+              <Send className="w-3.5 h-3.5 mr-1.5" />
+              Send Invitation
+            </button>
+          </div>
+
+          {invitationsError && (
+            <div
+              className="mb-4 p-3.5 rounded-xl bg-danger border border-[#FCA5A5] text-[#991B1B] text-xs flex items-center justify-between"
+              role="alert"
+              data-testid="invitations-error"
+            >
+              <div className="flex items-center space-x-2">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0 text-[#B91C1C]" />
+                <span>{invitationsError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInvitationsError(null)}
+                className="text-xs text-[#991B1B] hover:opacity-75"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {invitationsLoading ? (
+            <div
+              data-testid="invitations-loading"
+              className="bg-surface rounded-2xl border border-border p-8 text-center shadow-sm"
+            >
+              <div className="w-6 h-6 border-2 border-border border-t-accent rounded-full animate-spin mx-auto mb-2" />
+              <p className="text-xs text-secondary">Loading invitations...</p>
+            </div>
+          ) : invitationsList.length === 0 ? (
+            <div
+              data-testid="invitations-empty-state"
+              className="bg-surface rounded-2xl border border-border p-8 text-center shadow-sm"
+            >
+              <Mail className="w-10 h-10 text-secondary/40 mx-auto mb-2" />
+              <h3 className="text-sm font-semibold text-primary mb-1">No Pending Invitations</h3>
+              <p className="text-xs text-secondary max-w-sm mx-auto mb-4">
+                When you invite a new or existing user, their invitation and acceptance status will appear here.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setInviteEmail('');
+                  setInviteSelectedPermissions({});
+                  setInviteFormError(null);
+                  setIsInviteModalOpen(true);
+                }}
+                className="inline-flex items-center px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-primary hover:bg-background transition-colors"
+              >
+                <Send className="w-3.5 h-3.5 mr-1.5 text-accent" />
+                Invite Staff Member
+              </button>
+            </div>
+          ) : (
+            <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[50rem] table-auto text-left text-sm" data-testid="invitations-table">
+                  <thead className="bg-background border-b border-border text-xs text-secondary uppercase font-semibold">
+                    <tr>
+                      <th className="px-6 py-3.5">Invitee Email</th>
+                      <th className="px-6 py-3.5">Status</th>
+                      <th className="px-6 py-3.5">Assigned Permissions</th>
+                      <th className="px-6 py-3.5">Expires At</th>
+                      <th className="px-6 py-3.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {invitationsList.map((inv) => {
+                      const badges = getPermissionSummary(inv.permissions);
+                      const isPending = inv.status === 'pending';
+                      return (
+                        <tr key={inv.id} className="hover:bg-background/40 transition-colors">
+                          <td className="px-6 py-4">
+                            <div className="font-semibold text-primary text-xs" data-testid={`invitation-email-${inv.id}`}>
+                              {inv.email}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            {inv.status === 'pending' && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                <Clock className="w-3 h-3 mr-1" />
+                                Pending
+                              </span>
+                            )}
+                            {inv.status === 'accepted' && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <Check className="w-3 h-3 mr-1" />
+                                Accepted
+                              </span>
+                            )}
+                            {inv.status === 'expired' && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-300">
+                                Expired
+                              </span>
+                            )}
+                            {inv.status === 'revoked' && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
+                                <Ban className="w-3 h-3 mr-1" />
+                                Revoked
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex flex-wrap gap-1.5 max-w-xs">
+                              {badges.length > 0 ? (
+                                badges.map((b) => (
+                                  <span
+                                    key={b.moduleName}
+                                    className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-background border border-border text-primary"
+                                  >
+                                    {b.moduleName} ({b.count})
+                                  </span>
+                                ))
+                              ) : (
+                                <span className="text-xs text-secondary italic">
+                                  No permissions
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-xs text-secondary">
+                            {inv.expires_at ? new Date(inv.expires_at).toLocaleString() : 'N/A'}
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            {isPending ? (
+                              <div className="inline-flex items-center space-x-2">
+                                <button
+                                  type="button"
+                                  data-testid={`resend-invitation-${inv.id}`}
+                                  disabled={resendingId === inv.id || revokingId === inv.id}
+                                  onClick={() => handleResendInvitation(inv.id, inv.email)}
+                                  className="inline-flex items-center px-2.5 py-1 rounded-lg border border-border text-xs font-medium text-secondary hover:text-primary hover:bg-background transition-colors disabled:opacity-50"
+                                  title="Resend invitation email"
+                                >
+                                  <RefreshCw className={`w-3 h-3 mr-1 ${resendingId === inv.id ? 'animate-spin' : ''}`} />
+                                  Resend
+                                </button>
+                                <button
+                                  type="button"
+                                  data-testid={`revoke-invitation-${inv.id}`}
+                                  disabled={resendingId === inv.id || revokingId === inv.id}
+                                  onClick={() => handleRevokeInvitation(inv.id, inv.email)}
+                                  className="inline-flex items-center px-2.5 py-1 rounded-lg border border-border text-xs font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                                  title="Revoke invitation"
+                                >
+                                  <Ban className="w-3.5 h-3.5 mr-1" />
+                                  Revoke
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-secondary">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
       </main>
 
       {/* Add Staff Modal */}
@@ -863,6 +1217,165 @@ export default function StaffPage() {
                 )}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Send Staff Invitation Modal */}
+      {isInviteModalOpen && (
+        <div
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/40 flex items-center justify-center p-4"
+          data-testid="send-invite-modal"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-surface rounded-2xl border border-border shadow-xl max-w-2xl w-full p-4 sm:p-6 md:p-8 max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex shrink-0 items-center justify-between pb-4 border-b border-border mb-6">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-8 h-8 rounded-lg bg-softGreen text-accent flex items-center justify-center">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-primary">Send Staff Invitation</h3>
+                  <p className="text-xs text-secondary">
+                    Send an invitation link via email. The recipient will not have access until they accept.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsInviteModalOpen(false)}
+                className="text-secondary hover:text-primary p-1 rounded-lg hover:bg-background"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {inviteFormError && (
+              <div
+                className="mb-5 p-3.5 rounded-xl bg-danger border border-[#FCA5A5] text-[#991B1B] text-xs flex items-center space-x-2 shrink-0"
+                role="alert"
+                data-testid="send-invite-error"
+              >
+                <AlertTriangle className="w-4 h-4 flex-shrink-0 text-[#B91C1C]" />
+                <span>{inviteFormError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSendInviteSubmit} noValidate className="space-y-6 overflow-y-auto min-h-0 flex-1">
+              <div>
+                <label htmlFor="inviteEmail" className="block text-xs font-semibold text-primary uppercase tracking-wider mb-1.5">
+                  Invitee Email Address <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="inviteEmail"
+                  data-testid="invite-email-input"
+                  type="email"
+                  required
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="employee@kirana.store"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-border text-sm text-primary placeholder-secondary/50 focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent"
+                />
+                <p className="text-xs text-secondary mt-1">
+                  Works for both registered users and new users. A secure invitation link will be dispatched.
+                </p>
+              </div>
+
+              {/* Permission Matrix */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-semibold text-primary uppercase tracking-wider">
+                    Assigned Module Permissions
+                  </span>
+                  <span className="text-xs text-secondary">
+                    Select permissions to delegate upon acceptance
+                  </span>
+                </div>
+
+                <div className="space-y-4 max-h-80 overflow-y-auto pr-1">
+                  {PERMISSION_MODULES.map((mod) => {
+                    const allChecked = mod.permissions.every(
+                      (p) => inviteSelectedPermissions[mod.id]?.[p.key] === true
+                    );
+
+                    return (
+                      <div
+                        key={mod.id}
+                        className="p-4 rounded-xl border border-border bg-background/50 hover:bg-background/80 transition-colors"
+                      >
+                        <div className="flex items-center justify-between mb-2 pb-2 border-b border-border/60">
+                          <div>
+                            <span className="font-semibold text-xs text-primary">{mod.name}</span>
+                            <p className="text-xs text-secondary">{mod.description}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleInviteModuleAll(mod)}
+                            className="text-xs text-accent font-medium hover:underline"
+                          >
+                            {allChecked ? 'Deselect All' : 'Select All'}
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                          {mod.permissions.map((perm) => {
+                            const isChecked = inviteSelectedPermissions[mod.id]?.[perm.key] === true;
+                            return (
+                              <label
+                                key={perm.key}
+                                className="flex items-start space-x-2.5 cursor-pointer text-xs"
+                              >
+                                <input
+                                  type="checkbox"
+                                  data-testid={`invite-perm-${mod.id}-${perm.key}`}
+                                  checked={isChecked}
+                                  onChange={() => handleToggleInvitePermission(mod.id, perm.key)}
+                                  className="mt-0.5 rounded border-border text-accent focus:ring-accent w-4 h-4"
+                                />
+                                <div className="leading-tight">
+                                  <span className="font-medium text-primary block">{perm.label}</span>
+                                  <span className="text-secondary text-[11px]">{perm.desc}</span>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Buttons */}
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3 pt-4 border-t border-border shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsInviteModalOpen(false)}
+                  className="w-full sm:w-auto px-4 py-2 border border-border rounded-lg text-xs font-medium text-secondary hover:text-primary hover:bg-background transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  data-testid="submit-send-invite"
+                  disabled={isInviteSubmitting}
+                  className="w-full sm:w-auto px-5 py-2 rounded-lg bg-accent hover:bg-[#126b4a] text-white text-xs font-medium shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:opacity-50 flex items-center justify-center space-x-1.5"
+                >
+                  {isInviteSubmitting ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>Sending Invitation...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Send Invitation</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

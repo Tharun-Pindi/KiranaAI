@@ -45,7 +45,14 @@ const validateUuidParam = (paramName, location = 'params') => {
   };
 };
 
-export function createPurchaseRouter({ authClient, serviceClient, getUserClient, storage: customStorage }) {
+export function createPurchaseRouter({
+  authClient,
+  serviceClient,
+  getUserClient,
+  storage: customStorage,
+  attachmentUrlLimiter = (req, res, next) => next(),
+  transactionalWriteLimiter = (req, res, next) => next(),
+}) {
   const router = Router();
   const storage = customStorage || (serviceClient ? createSupabaseStorage(serviceClient) : null);
 
@@ -68,7 +75,7 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
     validateUuidParam('shop_id', 'query'),
     authorizePurchasePermission(serviceClient, 'view'),
     asyncHandler(async (req, res) => {
-      const shopId = req.query.shop_id;
+      const shopId = req.purchaseAccess.shopId;
       const role = req.purchaseAccess?.role || 'staff';
       // Use serviceClient to guarantee read access after revoking authenticated SELECT,
       // and filter fields via role in getPurchases
@@ -86,7 +93,7 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
     authorizePurchasePermission(serviceClient, 'view'),
     asyncHandler(async (req, res) => {
       const { purchaseId } = req.params;
-      const shopId = req.query.shop_id;
+      const shopId = req.purchaseAccess.shopId;
       const role = req.purchaseAccess?.role || 'staff';
       // Use serviceClient to guarantee read access after revoking authenticated SELECT,
       // and filter fields via role in getPurchase
@@ -99,12 +106,14 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
   router.post(
     '/',
     authenticateUser(authClient),
+    transactionalWriteLimiter,
     validateBody(purchaseCreateSchema),
     authorizePurchasePermission(serviceClient, 'create'),
     asyncHandler(async (req, res) => {
       const actorUserId = req.auth.userId;
       const role = req.purchaseAccess?.role || 'staff';
-      const body = req.body;
+      const shopId = req.purchaseAccess.shopId;
+      const body = { ...req.body, shop_id: shopId };
 
       if (role === 'owner') {
         for (const item of body.items) {
@@ -135,7 +144,7 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
           .from('products')
           .select('id, purchase_cost, purchase_cost_configured')
           .in('id', productIds)
-          .eq('shop_id', body.shop_id);
+          .eq('shop_id', shopId);
 
         if (prodErr) {
           throw new ApiError(500, 'database_error', 'Failed to retrieve products for cost verification');
@@ -178,16 +187,18 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
   router.post(
     '/:purchaseId/receive',
     authenticateUser(authClient),
+    transactionalWriteLimiter,
     validateUuidParam('purchaseId', 'params'),
     validateBody(purchaseReceiveSchema),
     authorizePurchasePermission(serviceClient, 'receive'),
     asyncHandler(async (req, res) => {
       const { purchaseId } = req.params;
       const actorUserId = req.auth.userId;
+      const shopId = req.purchaseAccess.shopId;
       const data = await receivePurchaseOrder(
         serviceClient,
         purchaseId,
-        req.body,
+        { ...req.body, shop_id: shopId },
         actorUserId,
       );
       return res.status(200).json({ success: true, data });
@@ -198,13 +209,15 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
   router.post(
     '/:purchaseId/receipts/:receiptId/attachments/upload-url',
     authenticateUser(authClient),
+    attachmentUrlLimiter,
     validateUuidParam('purchaseId', 'params'),
     validateUuidParam('receiptId', 'params'),
     validateBody(purchaseReceiptAttachmentUploadSchema),
     authorizePurchasePermission(serviceClient, 'receive'),
     asyncHandler(async (req, res) => {
       const { purchaseId, receiptId } = req.params;
-      const { shop_id: shopId, file_name: fileName, mime_type: mimeType, size_bytes: sizeBytes } = req.body;
+      const shopId = req.purchaseAccess.shopId;
+      const { file_name: fileName, mime_type: mimeType, size_bytes: sizeBytes } = req.body;
       const data = await createPurchaseReceiptAttachmentUploadUrl(
         serviceClient,
         storage,
@@ -225,7 +238,8 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
     asyncHandler(async (req, res) => {
       const { purchaseId, receiptId } = req.params;
       const actorUserId = req.auth.userId;
-      const { shop_id: shopId, storage_path: storagePath, file_name: fileName, mime_type: mimeType, size_bytes: sizeBytes } = req.body;
+      const shopId = req.purchaseAccess.shopId;
+      const { storage_path: storagePath, file_name: fileName, mime_type: mimeType, size_bytes: sizeBytes } = req.body;
       const data = await confirmPurchaseReceiptAttachment(
         serviceClient,
         storage,
@@ -246,7 +260,7 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
     authorizePurchasePermission(serviceClient, 'view'),
     asyncHandler(async (req, res) => {
       const { purchaseId, receiptId } = req.params;
-      const shopId = req.query.shop_id;
+      const shopId = req.purchaseAccess.shopId;
       const data = await listPurchaseReceiptAttachments(serviceClient, {
         shopId,
         purchaseId,
@@ -260,6 +274,7 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
   router.post(
     '/:purchaseId/receipts/:receiptId/attachments/:attachmentId/download-url',
     authenticateUser(authClient),
+    attachmentUrlLimiter,
     validateUuidParam('purchaseId', 'params'),
     validateUuidParam('receiptId', 'params'),
     validateUuidParam('attachmentId', 'params'),
@@ -267,7 +282,7 @@ export function createPurchaseRouter({ authClient, serviceClient, getUserClient,
     authorizePurchasePermission(serviceClient, 'view'),
     asyncHandler(async (req, res) => {
       const { purchaseId, receiptId, attachmentId } = req.params;
-      const shopId = req.query.shop_id;
+      const shopId = req.purchaseAccess.shopId;
       const signedUrl = await createPurchaseReceiptAttachmentDownloadUrl(
         serviceClient,
         storage,

@@ -273,4 +273,14 @@ describe('AcceptInvitationPage', () => {
 
     expect(await screen.findByText('Reset Password Page')).toBeInTheDocument();
   });
+
+  it('redirects to /reset-password if type=recovery is present in search query', async () => {
+    window.location = new URL('http://localhost:5173/accept-invitation?type=recovery');
+
+    renderAcceptInvitation({
+      initialEntries: ['/accept-invitation?type=recovery'],
+    });
+
+    expect(await screen.findByText('Reset Password Page')).toBeInTheDocument();
+  });
 });

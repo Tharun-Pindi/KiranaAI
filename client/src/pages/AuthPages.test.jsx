@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import LoginPage from './LoginPage.jsx';
 import RegisterPage from './RegisterPage.jsx';
@@ -120,6 +120,144 @@ describe('LoginPage', () => {
     expect(await screen.findByTestId('forgot-password-success')).toHaveTextContent(
       'password reset link has been sent'
     );
+  });
+
+  describe('SEC-08: login redirect handling', () => {
+    function renderLoginWithRoutes(initialEntries, signInMock) {
+      return renderWithAuth(
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/inventory" element={<div>Inventory Page Mock</div>} />
+          <Route path="/accept-invitation" element={<div>Accept Invitation Page Mock</div>} />
+          <Route path="/sales" element={<div>Sales Page Mock</div>} />
+          <Route path="/" element={<div>Dashboard Home Mock</div>} />
+        </Routes>,
+        { signIn: signInMock },
+        initialEntries
+      );
+    }
+
+    async function fillAndSubmitLogin() {
+      fireEvent.change(screen.getByLabelText(/Email Address/i), {
+        target: { value: 'owner@kirana.store' },
+      });
+      fireEvent.change(screen.getByLabelText(/^Password/i), {
+        target: { value: 'password123' },
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+      });
+    }
+
+    it('navigates to valid internal route from ?redirect query param', async () => {
+      const signInMock = vi.fn().mockResolvedValueOnce({ user: { email: 'owner@kirana.store' } });
+      renderLoginWithRoutes(['/login?redirect=/inventory'], signInMock);
+
+      await fillAndSubmitLogin();
+
+      expect(await screen.findByText('Inventory Page Mock')).toBeInTheDocument();
+      expect(screen.queryByText('Dashboard Home Mock')).not.toBeInTheDocument();
+    });
+
+    it('preserves query parameters on internal redirect (e.g. staff invitation token)', async () => {
+      const signInMock = vi.fn().mockResolvedValueOnce({ user: { email: 'staff@kirana.store' } });
+      renderLoginWithRoutes(
+        ['/login?redirect=%2Faccept-invitation%3Ftoken%3Dd1b2c3d4e5f64a1b8c2d3e4f5a6b7c01'],
+        signInMock
+      );
+
+      await fillAndSubmitLogin();
+
+      expect(await screen.findByText('Accept Invitation Page Mock')).toBeInTheDocument();
+    });
+
+    it('rejects external URL https://evil.example and falls back safely to root', async () => {
+      const signInMock = vi.fn().mockResolvedValueOnce({ user: { email: 'owner@kirana.store' } });
+      renderLoginWithRoutes(['/login?redirect=https://evil.example'], signInMock);
+
+      await fillAndSubmitLogin();
+
+      expect(await screen.findByText('Dashboard Home Mock')).toBeInTheDocument();
+      expect(screen.queryByText(/External navigation is not allowed/i)).not.toBeInTheDocument();
+    });
+
+    it('rejects protocol-relative URL //evil.example and falls back safely to root', async () => {
+      const signInMock = vi.fn().mockResolvedValueOnce({ user: { email: 'owner@kirana.store' } });
+      renderLoginWithRoutes(['/login?redirect=%2F%2Fevil.example'], signInMock);
+
+      await fillAndSubmitLogin();
+
+      expect(await screen.findByText('Dashboard Home Mock')).toBeInTheDocument();
+    });
+
+    it('rejects backslash bypass /\\evil.example and falls back safely to root', async () => {
+      const signInMock = vi.fn().mockResolvedValueOnce({ user: { email: 'owner@kirana.store' } });
+      renderLoginWithRoutes(['/login?redirect=%2F%5Cevil.example'], signInMock);
+
+      await fillAndSubmitLogin();
+
+      expect(await screen.findByText('Dashboard Home Mock')).toBeInTheDocument();
+    });
+
+    it('rejects unsafe scheme javascript:alert(1) and falls back safely to root', async () => {
+      const signInMock = vi.fn().mockResolvedValueOnce({ user: { email: 'owner@kirana.store' } });
+      renderLoginWithRoutes(['/login?redirect=javascript%3Aalert(1)'], signInMock);
+
+      await fillAndSubmitLogin();
+
+      expect(await screen.findByText('Dashboard Home Mock')).toBeInTheDocument();
+    });
+
+    it('navigates to location.state.from when no redirect query param is present', async () => {
+      const signInMock = vi.fn().mockResolvedValueOnce({ user: { email: 'owner@kirana.store' } });
+      renderLoginWithRoutes(
+        [{ pathname: '/login', state: { from: { pathname: '/sales' } } }],
+        signInMock
+      );
+
+      await fillAndSubmitLogin();
+
+      expect(await screen.findByText('Sales Page Mock')).toBeInTheDocument();
+    });
+
+    it('sanitizes malicious location.state.from and falls back safely to root', async () => {
+      const signInMock = vi.fn().mockResolvedValueOnce({ user: { email: 'owner@kirana.store' } });
+      renderLoginWithRoutes(
+        [{ pathname: '/login', state: { from: { pathname: 'https://evil.example' } } }],
+        signInMock
+      );
+
+      await fillAndSubmitLogin();
+
+      expect(await screen.findByText('Dashboard Home Mock')).toBeInTheDocument();
+    });
+
+    it('falls back to location.state.from when ?redirect is malicious', async () => {
+      const signInMock = vi.fn().mockResolvedValueOnce({ user: { email: 'owner@kirana.store' } });
+      renderLoginWithRoutes(
+        [
+          {
+            pathname: '/login',
+            search: '?redirect=https://evil.example',
+            state: { from: { pathname: '/inventory' } },
+          },
+        ],
+        signInMock
+      );
+
+      await fillAndSubmitLogin();
+
+      expect(await screen.findByText('Inventory Page Mock')).toBeInTheDocument();
+    });
+
+    it('defaults to root "/" when both redirect param and location.state.from are missing', async () => {
+      const signInMock = vi.fn().mockResolvedValueOnce({ user: { email: 'owner@kirana.store' } });
+      renderLoginWithRoutes(['/login'], signInMock);
+
+      await fillAndSubmitLogin();
+
+      expect(await screen.findByText('Dashboard Home Mock')).toBeInTheDocument();
+    });
   });
 });
 

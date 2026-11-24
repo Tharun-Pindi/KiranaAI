@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { supabase } from './supabase.js';
+import { sanitizeRedirectUrl } from './navigation.js';
 
 const apiBaseUrl =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
@@ -38,7 +39,9 @@ apiClient.interceptors.response.use(
         const currentPath = window.location.pathname;
         const isAuthPage =
           currentPath === '/login' ||
-          currentPath === '/register';
+          currentPath === '/register' ||
+          currentPath === '/accept-invitation' ||
+          currentPath === '/reset-password';
 
         if (!isAuthPage) {
           try {
@@ -54,10 +57,14 @@ apiClient.interceptors.response.use(
               ? new window.URLSearchParams(window.location.search)
               : null;
           if (searchParams && !searchParams.has('redirect')) {
-            const redirectUrl = `/login?redirect=${encodeURIComponent(
-              currentPath + window.location.search
-            )}`;
-            window.location.href = redirectUrl;
+            const rawTarget = currentPath + (window.location.search || '');
+            const safeTarget = sanitizeRedirectUrl(rawTarget, null);
+            if (safeTarget && safeTarget !== '/') {
+              const redirectUrl = `/login?redirect=${encodeURIComponent(safeTarget)}`;
+              window.location.href = redirectUrl;
+            } else {
+              window.location.href = '/login';
+            }
           } else {
             window.location.href = '/login';
           }

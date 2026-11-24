@@ -7,6 +7,7 @@
 // Supports shop_id from body, query, or route params.
 
 import { ApiError } from '../errors/ApiError.js';
+import { resolveShopId } from './resolveShopId.js';
 
 export function authorizeCatalogPermission(serviceClient) {
   return async (req, res, next) => {
@@ -15,14 +16,10 @@ export function authorizeCatalogPermission(serviceClient) {
       return next(new ApiError(401, 'unauthorized', 'Authentication is required'));
     }
 
-    // Resolve shop_id from possible locations
-    const shopId =
-      req.body?.shop_id ||
-      req.query?.shop_id ||
-      req.params?.shop_id;
-
-    if (!shopId) {
-      return next(new ApiError(400, 'invalid_request', 'shop_id is required'));
+    // Resolve shop_id safely from request
+    const { shopId, error: shopIdError } = resolveShopId(req);
+    if (shopIdError) {
+      return next(shopIdError);
     }
 
     // Verify shop exists and fetch owner_id
@@ -46,7 +43,7 @@ export function authorizeCatalogPermission(serviceClient) {
 
     // Owner has full access
     if (shopResult.data.owner_id === userId) {
-      req.catalogAccess = Object.freeze({ role: 'owner' });
+      req.catalogAccess = Object.freeze({ role: 'owner', shopId });
       return next();
     }
 
@@ -78,7 +75,7 @@ export function authorizeCatalogPermission(serviceClient) {
     // Staff read access is always allowed for members
     const isRead = req.method === 'GET';
     if (isRead) {
-      req.catalogAccess = Object.freeze({ role: 'staff' });
+      req.catalogAccess = Object.freeze({ role: 'staff', shopId });
       return next();
     }
 
@@ -86,7 +83,7 @@ export function authorizeCatalogPermission(serviceClient) {
     const hasPermission =
       membership.permissions?.products?.manage === true;
     if (hasPermission) {
-      req.catalogAccess = Object.freeze({ role: 'staff' });
+      req.catalogAccess = Object.freeze({ role: 'staff', shopId });
       return next();
     }
 

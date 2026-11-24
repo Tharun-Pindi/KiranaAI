@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { sanitizeRedirectUrl } from '../lib/navigation.js';
 
 export default function LoginPage() {
   const { signIn, isConfigured, resetPasswordForEmail, error: authError } = useAuth();
@@ -93,7 +94,17 @@ export default function LoginPage() {
         ? new window.URLSearchParams(location.search)
         : null;
       const redirectParam = searchParams ? searchParams.get('redirect') : null;
-      const fromPath = redirectParam || location.state?.from?.pathname || '/';
+      const rawFromState = typeof location.state?.from === 'string'
+        ? location.state.from
+        : location.state?.from?.pathname
+          ? `${location.state.from.pathname}${location.state.from.search || ''}${location.state.from.hash || ''}`
+          : null;
+
+      // Sanitize redirect parameter first; if invalid/absent fall back to sanitized location.state.from, then '/'
+      const fromPath = redirectParam
+        ? sanitizeRedirectUrl(redirectParam, rawFromState ? sanitizeRedirectUrl(rawFromState, '/') : '/')
+        : (rawFromState ? sanitizeRedirectUrl(rawFromState, '/') : '/');
+
       navigate(fromPath, { replace: true });
     } catch (err) {
       let message = err?.message || 'Failed to sign in. Please try again.';

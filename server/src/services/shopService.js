@@ -51,6 +51,13 @@ export async function getUserMemberships(client, userId) {
     .eq('user_id', userId);
 
   if (error) {
+    console.error('[getUserMemberships] Supabase query failed:', {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    });
+
     throw new ApiError(500, 'membership_fetch_failed', 'Failed to retrieve shop memberships');
   }
 
@@ -79,6 +86,144 @@ export async function verifyShopOwner(serviceClient, shopId, ownerUserId) {
   return shop;
 }
 
+export async function findAuthUserByEmail(
+  admin,
+  email,
+  { maxPages = 20, perPage = 100 } = {},
+) {
+  if (!admin?.listUsers) {
+    return null;
+  }
+
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!normalizedEmail) {
+    return null;
+  }
+
+  let page = 1;
+
+  while (page <= maxPages) {
+    let result;
+    try {
+      result = await admin.listUsers({ page, perPage });
+    } catch {
+      throw new ApiError(
+        503,
+        'auth_service_unavailable',
+        'Authentication service is temporarily unavailable',
+      );
+    }
+
+    if (result?.error) {
+      throw new ApiError(
+        503,
+        'auth_service_unavailable',
+        'Authentication service returned an error during user lookup',
+      );
+    }
+
+    const users = result?.data?.users;
+    if (!Array.isArray(users)) {
+      throw new ApiError(
+        503,
+        'auth_service_unavailable',
+        'Authentication service returned an invalid user listing format',
+      );
+    }
+
+    const found = users.find(
+      (u) => u?.email && u.email.trim().toLowerCase() === normalizedEmail,
+    );
+    if (found) {
+      return found;
+    }
+
+    const nextPage = result.data?.nextPage;
+    const lastPage = result.data?.lastPage;
+    const hasNext = typeof nextPage === 'number' && nextPage > page;
+    const reachedLast = typeof lastPage === 'number' && lastPage > 0 && page >= lastPage;
+
+    if (reachedLast || (nextPage === null && lastPage !== undefined)) {
+      return null;
+    }
+
+    if (users.length < perPage && !hasNext) {
+      return null;
+    }
+
+    if (page === maxPages) {
+      throw new ApiError(
+        503,
+        'auth_service_unavailable',
+        'User lookup exceeded maximum page limit without finding user',
+      );
+    }
+
+    page = hasNext ? nextPage : page + 1;
+  }
+
+  return null;
+}
+
+export async function findAuthUserById(
+  admin,
+  userId,
+  { maxPages = 20, perPage = 100 } = {},
+) {
+  if (!admin) return null;
+
+  if (admin.getUserById) {
+    try {
+      const { data, error } = await admin.getUserById(userId);
+      if (!error && data?.user) {
+        return data.user;
+      }
+    } catch {
+      // Fall through to paginated search
+    }
+  }
+
+  if (!admin.listUsers || !userId) {
+    return null;
+  }
+
+  let page = 1;
+  while (page <= maxPages) {
+    let result;
+    try {
+      result = await admin.listUsers({ page, perPage });
+    } catch {
+      return null;
+    }
+
+    if (result?.error || !Array.isArray(result?.data?.users)) {
+      return null;
+    }
+
+    const found = result.data.users.find((u) => u?.id === userId);
+    if (found) {
+      return found;
+    }
+
+    const nextPage = result.data?.nextPage;
+    const lastPage = result.data?.lastPage;
+    const hasNext = typeof nextPage === 'number' && nextPage > page;
+    const reachedLast = typeof lastPage === 'number' && lastPage > 0 && page >= lastPage;
+
+    if (reachedLast || (nextPage === null && lastPage !== undefined)) {
+      return null;
+    }
+
+    if (result.data.users.length < perPage && !hasNext) {
+      return null;
+    }
+
+    page = hasNext ? nextPage : page + 1;
+  }
+
+  return null;
+}
+
 export async function listShopStaff(serviceClient, shopId, authAdmin = null) {
   const { data: members, error } = await serviceClient
     .from('shop_members')
@@ -99,30 +244,65 @@ export async function listShopStaff(serviceClient, shopId, authAdmin = null) {
   const emailMap = new Map();
   const admin = authAdmin || serviceClient?.auth?.admin;
 
-  if (admin?.listUsers) {
-    try {
-      const { data, error: userError } = await admin.listUsers();
-      if (!userError && data?.users) {
-        for (const u of data.users) {
-          if (u.id && u.email) {
-            emailMap.set(u.id, u.email);
+  if (admin) {
+    // 1. First, try getUserById for each staff member if available (targeted O(N_staff))
+    if (admin.getUserById) {
+      for (const staff of staffList) {
+        try {
+          const { data: userData, error: getUserErr } = await admin.getUserById(staff.user_id);
+          if (!getUserErr && userData?.user?.email) {
+            emailMap.set(staff.user_id, userData.user.email);
           }
+        } catch {
+          // Continue to resolve other staff
         }
       }
-    } catch {
-      // Proceed without failing if listUsers throws
     }
-  }
 
-  for (const staff of staffList) {
-    if (!emailMap.has(staff.user_id) && admin?.getUserById) {
-      try {
-        const { data: userData } = await admin.getUserById(staff.user_id);
-        if (userData?.user?.email) {
-          emailMap.set(staff.user_id, userData.user.email);
+    // 2. If any staff members are still missing their email and listUsers is available,
+    // paginate through listUsers with explicit { page, perPage } until all missing staff emails are resolved or pages exhausted
+    const missingStaffIds = new Set(
+      staffList.filter((s) => !emailMap.has(s.user_id)).map((s) => s.user_id)
+    );
+
+    if (missingStaffIds.size > 0 && admin.listUsers) {
+      let page = 1;
+      const perPage = 100;
+      const maxPages = 20;
+
+      while (page <= maxPages && missingStaffIds.size > 0) {
+        let result;
+        try {
+          result = await admin.listUsers({ page, perPage });
+        } catch {
+          break;
         }
-      } catch {
-        // Proceed without failing if getUserById throws
+
+        if (result?.error || !Array.isArray(result?.data?.users)) {
+          break;
+        }
+
+        for (const u of result.data.users) {
+          if (u?.id && u?.email && missingStaffIds.has(u.id)) {
+            emailMap.set(u.id, u.email);
+            missingStaffIds.delete(u.id);
+          }
+        }
+
+        const nextPage = result.data?.nextPage;
+        const lastPage = result.data?.lastPage;
+        const hasNext = typeof nextPage === 'number' && nextPage > page;
+        const reachedLast = typeof lastPage === 'number' && lastPage > 0 && page >= lastPage;
+
+        if (reachedLast || (nextPage === null && lastPage !== undefined)) {
+          break;
+        }
+
+        if (result.data.users.length < perPage && !hasNext) {
+          break;
+        }
+
+        page = hasNext ? nextPage : page + 1;
       }
     }
   }
@@ -149,16 +329,7 @@ export async function addShopStaff({
   let targetUser = null;
 
   if (admin?.listUsers) {
-    try {
-      const { data, error } = await admin.listUsers();
-      if (!error && data?.users) {
-        targetUser = data.users.find(
-          (u) => u.email && u.email.toLowerCase() === email.toLowerCase()
-        );
-      }
-    } catch {
-      // Ignore listUsers error and fall back to invitation
-    }
+    targetUser = await findAuthUserByEmail(admin, email);
   }
 
   if (!targetUser) {
@@ -312,18 +483,19 @@ export async function updateShopStaff({
   const admin = authAdmin || serviceClient?.auth?.admin;
   if (admin?.getUserById) {
     try {
-      const { data: u } = await admin.getUserById(staffUserId);
-      email = u?.user?.email || null;
+      const { data: u, error: userErr } = await admin.getUserById(staffUserId);
+      if (!userErr && u?.user?.email) {
+        email = u.user.email;
+      }
     } catch {
-      // Ignore
+      // Fall through to paginated search
     }
-  } else if (admin?.listUsers) {
-    try {
-      const { data: listData } = await admin.listUsers();
-      const found = listData?.users?.find((u) => u.id === staffUserId);
-      if (found) email = found.email;
-    } catch {
-      // Ignore
+  }
+
+  if (!email && admin?.listUsers) {
+    const user = await findAuthUserById(admin, staffUserId);
+    if (user?.email) {
+      email = user.email;
     }
   }
 

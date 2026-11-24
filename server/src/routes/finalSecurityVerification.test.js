@@ -10,10 +10,13 @@ const staffUserId = 'cccc3333-3333-4333-8333-333333333333';
 
 const productIdA = '33333333-3333-4333-8333-333333333333';
 const productIdB = '44444444-4444-4444-8444-444444444444';
+const categoryIdA = '12121212-1212-4212-8212-121212121212';
 const supplierIdA = '55555555-5555-4555-8555-555555555555';
 const supplierIdB = '66666666-6666-4666-8666-666666666666';
 const purchaseIdA = '77777777-7777-4777-8777-777777777777';
 const purchaseIdB = '88888888-8888-4888-8888-888888888888';
+const receiptIdA = '23232323-2323-4323-8323-232323232323';
+const attachmentIdA = '34343434-3434-4343-8343-343434343434';
 const saleIdA = '99999999-9999-4999-8999-999999999999';
 const saleIdB = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
@@ -137,6 +140,11 @@ function buildMockServiceClient(dbState) {
         return createQueryChain(assocs);
       }
 
+      if (table === 'categories') {
+        const categories = Object.values(dbState.categories || {});
+        return createQueryChain(categories);
+      }
+
       if (table === 'purchases') {
         const purchases = Object.values(dbState.purchases || {});
         return createQueryChain(purchases);
@@ -150,6 +158,11 @@ function buildMockServiceClient(dbState) {
       if (table === 'purchase_receipts') {
         const receipts = Object.values(dbState.purchaseReceipts || {});
         return createQueryChain(receipts);
+      }
+
+      if (table === 'purchase_receipt_attachments') {
+        const attachments = Object.values(dbState.purchaseReceiptAttachments || {});
+        return createQueryChain(attachments);
       }
 
       if (table === 'sales') {
@@ -279,6 +292,13 @@ describe('Final Staff Security Verification Suite', () => {
     ],
   };
 
+  const sampleCategoryA = {
+    id: categoryIdA,
+    shop_id: shopA,
+    name: 'Grains',
+    is_active: true,
+  };
+
   const createSecurityApp = (overrides = {}) => {
     const dbState = {
       shops: {
@@ -293,6 +313,9 @@ describe('Final Staff Security Verification Suite', () => {
           permissions: allPermissions,
         },
         ...overrides.members,
+      },
+      categories: {
+        [categoryIdA]: sampleCategoryA,
       },
       products: {
         [productIdA]: sampleProductA,
@@ -328,7 +351,25 @@ describe('Final Staff Security Verification Suite', () => {
           line_total: 1000,
         },
       },
-      purchaseReceipts: {},
+      purchaseReceipts: {
+        [receiptIdA]: {
+          id: receiptIdA,
+          purchase_id: purchaseIdA,
+          shop_id: shopA,
+        },
+      },
+      purchaseReceiptAttachments: {
+        [attachmentIdA]: {
+          id: attachmentIdA,
+          receipt_id: receiptIdA,
+          shop_id: shopA,
+          purchase_id: purchaseIdA,
+          file_name: 'receipt.pdf',
+          mime_type: 'application/pdf',
+          size_bytes: 1024,
+          storage_path: `${shopA}/${purchaseIdA}/${receiptIdA}/${attachmentIdA}.pdf`,
+        },
+      },
       batches: {
         'b-1': {
           id: 'b-1',
@@ -368,6 +409,15 @@ describe('Final Staff Security Verification Suite', () => {
       },
     };
 
+    const mockStorage = {
+      generateUploadUrl: vi.fn(async () => ({ signedUrl: 'https://mock.storage/upload', token: 'tok' })),
+      generateDownloadUrl: vi.fn(async () => 'https://mock.storage/download-signed'),
+      getObjectMetadata: vi.fn(async () => ({ sizeBytes: 1024, mimeType: 'application/pdf' })),
+      verifyObjectExists: vi.fn(async () => true),
+      createSignedUploadUrl: vi.fn(async () => ({ uploadUrl: 'https://mock.storage/upload', storagePath: 'path' })),
+      createSignedReadUrl: vi.fn(async () => 'https://mock.storage/download-signed'),
+    };
+
     const serviceClient = buildMockServiceClient(dbState);
     const getUserClient = vi.fn((token) => serviceClient);
 
@@ -375,10 +425,11 @@ describe('Final Staff Security Verification Suite', () => {
       authClient,
       serviceClient,
       getUserClient,
+      storage: mockStorage,
       clientUrl: 'http://localhost:5173',
     });
 
-    return { app, serviceClient, dbState };
+    return { app, serviceClient, dbState, storage: mockStorage };
   };
 
   // ---------------------------------------------------------------------------
@@ -706,6 +757,291 @@ describe('Final Staff Security Verification Suite', () => {
         .get(`/api/v1/products?shop_id=${shopB}`)
         .set('Authorization', 'Bearer staff-token');
       expect(resB2.status).toBe(200);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Check 4: Multi-Tenant Authorization Confusion & Conflicting Parameters (SEC-01 to SEC-04)
+  // ---------------------------------------------------------------------------
+  describe('Check 4: Multi-Tenant Authorization Confusion & Conflicting Parameters (SEC-01 to SEC-04)', () => {
+    it('1. GET inventory batches with conflicting body and query shop IDs is rejected with 400', async () => {
+      const { app, serviceClient } = createSecurityApp();
+      const res = await request(app)
+        .get(`/api/v1/inventory/batches?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('invalid_request');
+      expect(res.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('product_batches');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+    });
+
+    it('2. GET inventory movements with conflicting body and query shop IDs is rejected with 400', async () => {
+      const { app, serviceClient } = createSecurityApp();
+      const res = await request(app)
+        .get(`/api/v1/inventory/movements?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('invalid_request');
+      expect(res.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('stock_movements');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+    });
+
+    it('3. GET products and categories with conflicting body and query shop IDs are rejected with 400', async () => {
+      const { app, serviceClient } = createSecurityApp();
+      const resProd = await request(app)
+        .get(`/api/v1/products?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(resProd.status).toBe(400);
+      expect(resProd.body.error.code).toBe('invalid_request');
+      expect(resProd.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('products');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+
+      const resCat = await request(app)
+        .get(`/api/v1/categories?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(resCat.status).toBe(400);
+      expect(resCat.body.error.code).toBe('invalid_request');
+      expect(resCat.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('categories');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+    });
+
+    it('4. GET suppliers and supplier products with conflicting body and query shop IDs are rejected with 400', async () => {
+      const { app, serviceClient } = createSecurityApp();
+      const resSupp = await request(app)
+        .get(`/api/v1/suppliers?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(resSupp.status).toBe(400);
+      expect(resSupp.body.error.code).toBe('invalid_request');
+      expect(resSupp.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('suppliers');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+
+      const resSuppProd = await request(app)
+        .get(`/api/v1/suppliers/${supplierIdA}/products?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(resSuppProd.status).toBe(400);
+      expect(resSuppProd.body.error.code).toBe('invalid_request');
+      expect(resSuppProd.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('product_suppliers');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+    });
+
+    it('5. DELETE supplier and supplier-product associations with conflicting body and query shop IDs are rejected with 400', async () => {
+      const { app, serviceClient } = createSecurityApp();
+      const resSupp = await request(app)
+        .delete(`/api/v1/suppliers/${supplierIdA}?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer owner-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(resSupp.status).toBe(400);
+      expect(resSupp.body.error.code).toBe('invalid_request');
+      expect(resSupp.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('suppliers');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+
+      const resAssoc = await request(app)
+        .delete(`/api/v1/suppliers/${supplierIdA}/products/${productIdA}?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer owner-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(resAssoc.status).toBe(400);
+      expect(resAssoc.body.error.code).toBe('invalid_request');
+      expect(resAssoc.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('product_suppliers');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+    });
+
+    it('6. PATCH product archive with conflicting body and query shop IDs is rejected with 400', async () => {
+      const { app, serviceClient } = createSecurityApp();
+      const res = await request(app)
+        .patch(`/api/v1/products/${productIdA}/archive?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('invalid_request');
+      expect(res.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('products');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+    });
+
+    it('7. GET purchases and purchase attachments with conflicting body and query shop IDs are rejected with 400', async () => {
+      const { app, serviceClient } = createSecurityApp();
+      const resPurch = await request(app)
+        .get(`/api/v1/purchases?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(resPurch.status).toBe(400);
+      expect(resPurch.body.error.code).toBe('invalid_request');
+      expect(resPurch.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('purchases');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+
+      const resAttach = await request(app)
+        .get(`/api/v1/purchases/${purchaseIdA}/receipts/${receiptIdA}/attachments?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(resAttach.status).toBe(400);
+      expect(resAttach.body.error.code).toBe('invalid_request');
+      expect(resAttach.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('purchase_receipt_attachments');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+    });
+
+    it('8. POST purchase attachment download URL with conflicting body and query shop IDs is rejected with 400', async () => {
+      const { app, serviceClient, storage } = createSecurityApp();
+      const res = await request(app)
+        .post(`/api/v1/purchases/${purchaseIdA}/receipts/${receiptIdA}/attachments/${attachmentIdA}/download-url?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('invalid_request');
+      expect(res.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('purchase_receipt_attachments');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+      expect(storage.generateDownloadUrl).not.toHaveBeenCalled();
+    });
+
+    it('9. GET sales products with conflicting body and query shop IDs is rejected with 400', async () => {
+      const { app, serviceClient } = createSecurityApp();
+      const res = await request(app)
+        .get(`/api/v1/sales/products?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token')
+        .set('Content-Type', 'application/json')
+        .send({ shop_id: shopB });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('invalid_request');
+      expect(res.body.error.message).toBe('Conflicting shop_id provided in request');
+      expect(serviceClient.from).not.toHaveBeenCalledWith('products');
+      expect(serviceClient.from).not.toHaveBeenCalled();
+    });
+
+    it('10. Legitimate owner access to their own shop succeeds across all modules', async () => {
+      const { app } = createSecurityApp();
+      const resProducts = await request(app)
+        .get(`/api/v1/products?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer owner-token');
+      expect(resProducts.status).toBe(200);
+
+      const resBatches = await request(app)
+        .get(`/api/v1/inventory/batches?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer owner-token');
+      expect(resBatches.status).toBe(200);
+
+      const resMovements = await request(app)
+        .get(`/api/v1/inventory/movements?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer owner-token');
+      expect(resMovements.status).toBe(200);
+
+      const resSuppliers = await request(app)
+        .get(`/api/v1/suppliers?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer owner-token');
+      expect(resSuppliers.status).toBe(200);
+
+      const resPurchases = await request(app)
+        .get(`/api/v1/purchases?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer owner-token');
+      expect(resPurchases.status).toBe(200);
+
+      const resSales = await request(app)
+        .get(`/api/v1/sales?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer owner-token');
+      expect(resSales.status).toBe(200);
+    });
+
+    it('11. Legitimate staff access according to existing permissions succeeds', async () => {
+      const { app } = createSecurityApp();
+      const resProducts = await request(app)
+        .get(`/api/v1/products?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resProducts.status).toBe(200);
+
+      const resBatches = await request(app)
+        .get(`/api/v1/inventory/batches?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resBatches.status).toBe(200);
+
+      const resMovements = await request(app)
+        .get(`/api/v1/inventory/movements?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resMovements.status).toBe(200);
+
+      const resSuppliers = await request(app)
+        .get(`/api/v1/suppliers?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resSuppliers.status).toBe(200);
+
+      const resPurchases = await request(app)
+        .get(`/api/v1/purchases?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resPurchases.status).toBe(200);
+
+      const resSales = await request(app)
+        .get(`/api/v1/sales?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resSales.status).toBe(200);
+
+      const resSaleProducts = await request(app)
+        .get(`/api/v1/sales/products?shop_id=${shopA}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resSaleProducts.status).toBe(200);
+    });
+
+    it('12. Unauthorized cross-shop access remains rejected across all modules', async () => {
+      const { app } = createSecurityApp();
+      const resProducts = await request(app)
+        .get(`/api/v1/products?shop_id=${shopB}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resProducts.status).toBe(403);
+
+      const resBatches = await request(app)
+        .get(`/api/v1/inventory/batches?shop_id=${shopB}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resBatches.status).toBe(403);
+
+      const resMovements = await request(app)
+        .get(`/api/v1/inventory/movements?shop_id=${shopB}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resMovements.status).toBe(403);
+
+      const resSuppliers = await request(app)
+        .get(`/api/v1/suppliers?shop_id=${shopB}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resSuppliers.status).toBe(403);
+
+      const resPurchases = await request(app)
+        .get(`/api/v1/purchases?shop_id=${shopB}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resPurchases.status).toBe(403);
+
+      const resSales = await request(app)
+        .get(`/api/v1/sales?shop_id=${shopB}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resSales.status).toBe(403);
+
+      const resSaleProducts = await request(app)
+        .get(`/api/v1/sales/products?shop_id=${shopB}`)
+        .set('Authorization', 'Bearer staff-token');
+      expect(resSaleProducts.status).toBe(403);
     });
   });
 });

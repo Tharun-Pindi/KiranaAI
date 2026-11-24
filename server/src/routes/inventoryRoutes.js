@@ -21,7 +21,11 @@ const validateShopIdQuery = (req, res, next) => {
   return next();
 };
 
-export function createInventoryRouter({ authClient, serviceClient }) {
+export function createInventoryRouter({
+  authClient,
+  serviceClient,
+  transactionalWriteLimiter = (req, res, next) => next(),
+}) {
   const router = Router();
 
   // GET /batches - List product batches for a shop
@@ -31,7 +35,7 @@ export function createInventoryRouter({ authClient, serviceClient }) {
     validateShopIdQuery,
     authorizeShopPermission(serviceClient, 'view'),
     asyncHandler(async (req, res) => {
-      const shopId = req.query.shop_id;
+      const shopId = req.shopAccess.shopId;
       const role = req.shopAccess?.role || 'staff';
       const data = await listBatches(serviceClient, shopId, role);
       return res.json({ success: true, data });
@@ -45,7 +49,7 @@ export function createInventoryRouter({ authClient, serviceClient }) {
     validateShopIdQuery,
     authorizeShopPermission(serviceClient, 'view'),
     asyncHandler(async (req, res) => {
-      const shopId = req.query.shop_id;
+      const shopId = req.shopAccess.shopId;
       const role = req.shopAccess?.role || 'staff';
       const data = await listStockMovements(serviceClient, shopId, role);
       return res.json({ success: true, data });
@@ -55,6 +59,7 @@ export function createInventoryRouter({ authClient, serviceClient }) {
   router.post(
     '/movements',
     authenticateUser(authClient),
+    transactionalWriteLimiter,
     validateBody(inventoryMovementSchema),
     authorizeShopPermission(serviceClient),
     validateIdempotencyKey,
@@ -65,6 +70,7 @@ export function createInventoryRouter({ authClient, serviceClient }) {
 
       const role = req.shopAccess?.role || 'staff';
       const movement = req.body;
+      movement.shop_id = req.shopAccess.shopId;
 
       // Rule: Reject staff-supplied non-null unit_cost with HTTP 403
       if (role !== 'owner' && movement.unit_cost !== null && movement.unit_cost !== undefined) {
@@ -78,7 +84,7 @@ export function createInventoryRouter({ authClient, serviceClient }) {
           .from('products')
           .select('id, purchase_cost, purchase_cost_configured')
           .eq('id', movement.product_id)
-          .eq('shop_id', movement.shop_id)
+          .eq('shop_id', req.shopAccess.shopId)
           .maybeSingle();
 
         if (prodErr) {

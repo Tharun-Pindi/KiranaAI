@@ -59,8 +59,8 @@ export function createCategoryRouter({ authClient, serviceClient }) {
     validateGetQuery,
     authorizeCatalogPermission(serviceClient),
     asyncHandler(async (req, res) => {
-      // req.validatedQuery is guaranteed by middleware
-      const { shop_id: shopId, is_active } = req.validatedQuery;
+      const shopId = req.catalogAccess.shopId;
+      const { is_active } = req.validatedQuery;
       const filters = {};
       if (is_active !== undefined) {
         filters.is_active = is_active === 'true';
@@ -77,7 +77,9 @@ export function createCategoryRouter({ authClient, serviceClient }) {
     validateBody(categorySchema),
     authorizeCatalogPermission(serviceClient),
     asyncHandler(async (req, res) => {
-      const data = await createCategory(serviceClient, req.body);
+      const shopId = req.catalogAccess.shopId;
+      const payload = { ...req.body, shop_id: shopId };
+      const data = await createCategory(serviceClient, payload);
       return res.status(201).json({ success: true, data });
     }),
   );
@@ -90,7 +92,8 @@ export function createCategoryRouter({ authClient, serviceClient }) {
     validateBody(categoryUpdateSchema),
     authorizeCatalogPermission(serviceClient),
     asyncHandler(async (req, res) => {
-      const { shop_id: shopId, categoryId } = req.validatedParams;
+      const { categoryId } = req.validatedParams;
+      const shopId = req.catalogAccess.shopId;
       const data = await updateCategory(serviceClient, shopId, categoryId, req.body);
       return res.json({ success: true, data });
     }),

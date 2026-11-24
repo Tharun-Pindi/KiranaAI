@@ -1,4 +1,5 @@
 import { ApiError } from '../errors/ApiError.js';
+import { resolveShopId } from './resolveShopId.js';
 
 /**
  * Middleware factory for purchase authorization.
@@ -13,10 +14,10 @@ export function authorizePurchasePermission(serviceClient, requiredAction) {
       return next(new ApiError(401, 'unauthorized', 'Authentication is required'));
     }
 
-    // Resolve shop_id from body or query
-    const shopId = req.body?.shop_id || req.query?.shop_id;
-    if (!shopId) {
-      return next(new ApiError(400, 'invalid_request', 'shop_id is required'));
+    // Resolve shop_id safely from request
+    const { shopId, error: shopIdError } = resolveShopId(req);
+    if (shopIdError) {
+      return next(shopIdError);
     }
 
     // Verify shop exists and get owner
@@ -45,7 +46,7 @@ export function authorizePurchasePermission(serviceClient, requiredAction) {
 
     // Owner has full access
     if (shopResult.data.owner_id === userId) {
-      req.purchaseAccess = { role: 'owner', shopId };
+      req.purchaseAccess = Object.freeze({ role: 'owner', shopId });
       return next();
     }
 
@@ -79,7 +80,7 @@ export function authorizePurchasePermission(serviceClient, requiredAction) {
 
     if (requiredAction === 'view') {
       if (permissions?.purchases?.view === true) {
-        req.purchaseAccess = { role: 'staff', shopId };
+        req.purchaseAccess = Object.freeze({ role: 'staff', shopId });
         return next();
       }
       return next(new ApiError(403, 'forbidden', 'Insufficient purchase permissions'));
@@ -87,7 +88,7 @@ export function authorizePurchasePermission(serviceClient, requiredAction) {
 
     if (requiredAction === 'create') {
       if (permissions?.purchases?.create === true) {
-        req.purchaseAccess = { role: 'staff', shopId };
+        req.purchaseAccess = Object.freeze({ role: 'staff', shopId });
         return next();
       }
       return next(new ApiError(403, 'forbidden', 'Insufficient purchase permissions'));
@@ -96,7 +97,7 @@ export function authorizePurchasePermission(serviceClient, requiredAction) {
     if (requiredAction === 'receive') {
       // Contract: inventory.receive is required for stock receiving
       if (permissions?.inventory?.receive === true) {
-        req.purchaseAccess = { role: 'staff', shopId };
+        req.purchaseAccess = Object.freeze({ role: 'staff', shopId });
         return next();
       }
       return next(new ApiError(403, 'forbidden', 'Insufficient inventory receive permissions'));

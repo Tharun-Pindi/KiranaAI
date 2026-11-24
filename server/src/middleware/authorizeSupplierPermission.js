@@ -2,15 +2,16 @@
 // Verifies shop ownership or staff membership and checks `permissions.suppliers.manage` for mutations.
 
 import { ApiError } from '../errors/ApiError.js';
+import { resolveShopId } from './resolveShopId.js';
 
 export function authorizeSupplierPermission(serviceClient) {
   return async (req, res, next) => {
     const userId = req.auth?.userId;
     if (!userId) return next(new ApiError(401, 'unauthorized', 'Authentication is required'));
 
-    // Resolve shop_id from body (POST) or query (GET/PATCH/DELETE)
-    const shopId = req.body?.shop_id || req.query?.shop_id;
-    if (!shopId) return next(new ApiError(400, 'invalid_request', 'shop_id is required'));
+    // Resolve shop_id safely from request
+    const { shopId, error: shopIdError } = resolveShopId(req);
+    if (shopIdError) return next(shopIdError);
 
     // Verify shop exists and get owner
     let shopResult;
@@ -24,7 +25,7 @@ export function authorizeSupplierPermission(serviceClient) {
 
     // Owner has full access
     if (shopResult.data.owner_id === userId) {
-      req.supplierAccess = { role: 'owner' };
+      req.supplierAccess = Object.freeze({ role: 'owner', shopId });
       return next();
     }
 
@@ -48,13 +49,13 @@ export function authorizeSupplierPermission(serviceClient) {
 
     const isRead = req.method === 'GET';
     if (isRead) {
-      req.supplierAccess = { role: 'staff' };
+      req.supplierAccess = Object.freeze({ role: 'staff', shopId });
       return next();
     }
 
     // Mutations require explicit permission
     if (membership.permissions?.suppliers?.manage === true) {
-      req.supplierAccess = { role: 'staff' };
+      req.supplierAccess = Object.freeze({ role: 'staff', shopId });
       return next();
     }
     return next(new ApiError(403, 'forbidden', 'Insufficient supplier permissions'));

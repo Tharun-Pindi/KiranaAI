@@ -60,7 +60,8 @@ export function createProductRouter({ authClient, serviceClient }) {
     validateGetQuery,
     authorizeCatalogPermission(serviceClient),
     asyncHandler(async (req, res) => {
-      const { shop_id: shopId, category_id: categoryId, include_archived: includeArchived } = req.validatedQuery;
+      const shopId = req.catalogAccess.shopId;
+      const { category_id: categoryId, include_archived: includeArchived } = req.validatedQuery;
       const filters = {};
       if (categoryId) filters.category_id = categoryId;
       if (includeArchived !== undefined) filters.includeArchived = includeArchived === 'true';
@@ -78,6 +79,7 @@ export function createProductRouter({ authClient, serviceClient }) {
     authorizeCatalogPermission(serviceClient),
     asyncHandler(async (req, res) => {
       const role = req.catalogAccess?.role || 'staff';
+      const shopId = req.catalogAccess.shopId;
       // Staff cannot supply purchase_cost or configuration flag
       if (role !== 'owner') {
         if (Object.prototype.hasOwnProperty.call(req.body, 'purchase_cost')) {
@@ -89,7 +91,7 @@ export function createProductRouter({ authClient, serviceClient }) {
       }
 
       // Never allow clients to set purchase_cost_configured directly
-      const payload = { ...req.body };
+      const payload = { ...req.body, shop_id: shopId };
       delete payload.purchase_cost_configured;
 
       // If owner explicitly provided purchase_cost, mark configured
@@ -110,7 +112,8 @@ export function createProductRouter({ authClient, serviceClient }) {
     validateBody(productUpdateSchema),
     authorizeCatalogPermission(serviceClient),
     asyncHandler(async (req, res) => {
-      const { shop_id: shopId, productId } = req.validatedParams;
+      const { productId } = req.validatedParams;
+      const shopId = req.catalogAccess.shopId;
       const role = req.catalogAccess?.role || 'staff';
       // Staff cannot supply purchase_cost or configuration flag in updates
       if (role !== 'owner') {
@@ -142,7 +145,8 @@ export function createProductRouter({ authClient, serviceClient }) {
     validatePatchParams,
     authorizeCatalogPermission(serviceClient),
     asyncHandler(async (req, res) => {
-      const { shop_id: shopId, productId } = req.validatedParams;
+      const { productId } = req.validatedParams;
+      const shopId = req.catalogAccess.shopId;
       const role = req.catalogAccess?.role || 'staff';
       const data = await archiveProduct(serviceClient, shopId, productId, role);
       return res.json({ success: true, data });

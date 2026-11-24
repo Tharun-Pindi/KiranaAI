@@ -63,4 +63,68 @@ describe('API Client', () => {
 
     window.history.pushState({}, '', originalPathname);
   });
+
+  it('redirects to /login with sanitized encoded redirect param when 401 occurs on protected page', async () => {
+    const responseInterceptor = apiClient.interceptors.response.handlers[0];
+    const originalLocation = window.location;
+
+    let targetHref = '';
+    delete window.location;
+    window.location = {
+      pathname: '/inventory',
+      search: '?category=beverages',
+      get href() {
+        return targetHref;
+      },
+      set href(val) {
+        targetHref = val;
+      },
+    };
+
+    const error401 = {
+      response: {
+        status: 401,
+        data: { message: 'Unauthorized' },
+      },
+    };
+
+    await expect(responseInterceptor.rejected(error401)).rejects.toEqual(error401);
+
+    expect(window.location.href).toBe(
+      '/login?redirect=%2Finventory%3Fcategory%3Dbeverages'
+    );
+
+    window.location = originalLocation;
+  });
+
+  it('redirects to /login without query param when 401 occurs on root path', async () => {
+    const responseInterceptor = apiClient.interceptors.response.handlers[0];
+    const originalLocation = window.location;
+
+    let targetHref = '';
+    delete window.location;
+    window.location = {
+      pathname: '/',
+      search: '',
+      get href() {
+        return targetHref;
+      },
+      set href(val) {
+        targetHref = val;
+      },
+    };
+
+    const error401 = {
+      response: {
+        status: 401,
+        data: { message: 'Unauthorized' },
+      },
+    };
+
+    await expect(responseInterceptor.rejected(error401)).rejects.toEqual(error401);
+
+    expect(window.location.href).toBe('/login');
+
+    window.location = originalLocation;
+  });
 });

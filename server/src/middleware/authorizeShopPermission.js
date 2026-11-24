@@ -1,4 +1,5 @@
 import { ApiError } from '../errors/ApiError.js';
+import { resolveShopId } from './resolveShopId.js';
 
 const movementPermissions = Object.freeze({
   stock_received: ['inventory', 'receive'],
@@ -12,9 +13,9 @@ const movementPermissions = Object.freeze({
 
 export function authorizeShopPermission(serviceClient, requiredPermission = null) {
   return async (req, res, next) => {
-    const shopId = req.body?.shop_id || req.query?.shop_id;
-    if (!shopId) {
-      return next(new ApiError(400, 'invalid_request', 'shop_id is required'));
+    const { shopId, error: shopIdError } = resolveShopId(req);
+    if (shopIdError) {
+      return next(shopIdError);
     }
 
     let permissionPath = null;
@@ -53,7 +54,7 @@ export function authorizeShopPermission(serviceClient, requiredPermission = null
     }
 
     if (shopResult.data.owner_id === req.auth.userId) {
-      req.shopAccess = Object.freeze({ role: 'owner' });
+      req.shopAccess = Object.freeze({ role: 'owner', shopId });
       return next();
     }
 
@@ -97,7 +98,7 @@ export function authorizeShopPermission(serviceClient, requiredPermission = null
       }
     }
 
-    req.shopAccess = Object.freeze({ role: 'staff' });
+    req.shopAccess = Object.freeze({ role: 'staff', shopId });
     return next();
   };
 }

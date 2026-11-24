@@ -4,6 +4,7 @@ export function createSupabaseClients({
   supabaseUrl,
   supabaseAnonKey,
   supabaseServiceRoleKey,
+  supabaseServiceRoleJwt,
 }) {
   const authOptions = {
     auth: {
@@ -19,10 +20,21 @@ export function createSupabaseClients({
     authOptions,
   );
 
+  const serviceClientOptions = supabaseServiceRoleJwt
+    ? {
+        ...authOptions,
+        global: {
+          headers: {
+            Authorization: `Bearer ${supabaseServiceRoleJwt}`,
+          },
+        },
+      }
+    : authOptions;
+
   const serviceClient = createClient(
     supabaseUrl,
     supabaseServiceRoleKey,
-    authOptions,
+    serviceClientOptions,
   );
 
   // Create a Supabase client scoped to the authenticated user's JWT.
