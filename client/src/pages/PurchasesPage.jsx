@@ -277,7 +277,7 @@ export default function PurchasesPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="min-w-[60rem] table-auto divide-y divide-border text-left text-xs">
+              <table className="w-full min-w-[60rem] table-auto divide-y divide-border text-left text-xs">
                 <thead className="bg-background text-secondary uppercase font-semibold">
                   <tr>
                     <th className="px-5 py-3">PO Number</th>
